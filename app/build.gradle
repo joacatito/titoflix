@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'ch.tito.titoflix'
+  compileSdk 36
+  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 6; versionName "0.6" }
+  // chave.jks e chave.properties ficam fora do git. Sem eles, o APK sai sem assinatura.
+  def assinatura = new Properties(); def arq = rootProject.file('chave.properties'); if (arq.exists()) arq.withInputStream { assinatura.load(it) }
+  signingConfigs { if (arq.exists()) tito { storeFile rootProject.file(assinatura.arquivo); storePassword assinatura.senhaArquivo; keyAlias assinatura.apelido; keyPassword assinatura.senhaChave } }
+  buildTypes { release { minifyEnabled true; shrinkResources true; if (arq.exists()) signingConfig signingConfigs.tito
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  lint { checkReleaseBuilds false; abortOnError false }
+  testOptions { unitTests { includeAndroidResources true; all { maxHeapSize '2g'; testLogging { events 'passed','failed'; exceptionFormat 'full'; showStandardStreams true } } } }
+}
+dependencies {
+  def m = '1.11.2'
+  implementation "androidx.media3:media3-exoplayer:$m"
+  implementation "androidx.media3:media3-exoplayer-hls:$m"
+  implementation "androidx.media3:media3-ui:$m"
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.16.1'
+}

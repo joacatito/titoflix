@@ -1,0 +1,15 @@
+# compilacao
+.gradle/
+build/
+local.properties
+dist/
+*.apk
+# assinatura: guarde uma copia segura fora daqui
+*.jks
+*.keystore
+chave.properties
+# editores e sistema
+.idea/
+*.iml
+.DS_Store
+__pycache__/

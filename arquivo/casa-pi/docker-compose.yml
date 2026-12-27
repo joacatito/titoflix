@@ -1,0 +1,22 @@
+# TitoFlix Casa: guia unico, legendas e configuracao das TVs.
+# So para a rede de casa: nao redirecione esta porta no roteador.
+services:
+  titoflix:
+    image: python:3.13-alpine
+    container_name: titoflix-casa
+    command: ["python", "-I", "-u", "/app/servidor.py"]
+    ports: ["8787:8787"]
+    volumes:
+      - ./app:/app:ro
+      - dados:/dados
+    environment:
+      - TZ=Europe/Zurich
+      - PYTHONDONTWRITEBYTECODE=1
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    restart: unless-stopped
+volumes:
+  dados:
