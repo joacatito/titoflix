@@ -29,9 +29,9 @@ final class Estilo {
         t.setBackground(fundo.equals("caixa") ? Telas.caixa(t.getContext(), 0xC8000000, 4) : null); int p = alturaTela / 90; t.setPadding(p * 2, p / 2, p * 2, p / 2);
         FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); l.bottomMargin = (int) (alturaTela * (subir ? Math.max(0.30f, base()) : base())); l.leftMargin = l.rightMargin = alturaTela / 12; t.setLayoutParams(l);
     }
-    void por(PlayerView v) {
+    void por(PlayerView v, boolean subir) {
         SubtitleView s = v.getSubtitleView(); if (s == null) return;
-        s.setApplyEmbeddedStyles(false); s.setApplyEmbeddedFontSizes(false); s.setFractionalTextSize(fracao()); s.setBottomPaddingFraction(base());
+        s.setApplyEmbeddedStyles(false); s.setApplyEmbeddedFontSizes(false); s.setFractionalTextSize(fracao()); s.setBottomPaddingFraction(subir ? Math.max(0.30f, base()) : base());
         s.setStyle(new CaptionStyleCompat(cor(), fundo.equals("caixa") ? 0xC8000000 : 0, 0, fundo.equals("sombra") ? CaptionStyleCompat.EDGE_TYPE_OUTLINE : CaptionStyleCompat.EDGE_TYPE_NONE, 0xFF000000, Typeface.DEFAULT_BOLD));
     }
 }

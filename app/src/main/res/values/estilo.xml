@@ -3,4 +3,6 @@
     <item name="android:windowBackground">@color/fundo</item><item name="android:colorAccent">@color/destaque</item>
     <item name="android:colorPrimary">@color/painel</item><item name="android:windowAnimationStyle">@null</item></style>
   <color name="fundo">#0F1216</color><color name="painel">#171B21</color><color name="destaque">#FFC107</color>
+  <!-- preenchido na compilacao por casa.properties -->
+  <string name="servidor_local" translatable="false"></string>
 </resources>

@@ -10,7 +10,7 @@ import org.json.*;
 
 /** Legendas do OpenSubtitles.com, direto da TV. A chave fica cifrada no Cofre e so vai para api.opensubtitles.com. */
 final class Legendas {
-    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.6";
+    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.7";
     private static final String[][] IDIOMAS = { { "pt-br", "Português (Brasil)" }, { "pt-pt", "Português (Portugal)" }, { "en", "Inglês" } };
     static final class Recusada extends IOException { Recusada() { super("O OpenSubtitles recusou a chave. Confira em Configurações > Chave de legendas."); } }
     static final class Leg { long id; String rotulo; int idioma, usos; boolean auto; }
@@ -53,7 +53,7 @@ final class Legendas {
     private static List<Leg> buscar(String chave, int tipo, String titulo, String ano, int t, int e, long tmdb) throws IOException {
         TreeMap<String, String> a = new TreeMap<>(); a.put("languages", "en,pt-br,pt-pt"); String nome = limpar(titulo).toLowerCase(Locale.ROOT); ano = ano(ano, titulo);
         if (tmdb <= 0 && nome.isEmpty()) return new ArrayList<>();
-        if (tipo == 2) { a.put("type", "episode"); a.put("season_number", "" + t); a.put("episode_number", "" + e); if (tmdb > 0) a.put("parent_tmdb_id", "" + tmdb); else a.put("query", nome); }
+        if (Titulo.ehSerie(tipo)) { a.put("type", "episode"); a.put("season_number", "" + t); a.put("episode_number", "" + e); if (tmdb > 0) a.put("parent_tmdb_id", "" + tmdb); else a.put("query", nome); }
         else { a.put("type", "movie"); if (tmdb > 0) a.put("tmdb_id", "" + tmdb); else { a.put("query", nome); if (ano != null) a.put("year", ano); } }
         StringBuilder q = new StringBuilder(); for (Map.Entry<String, String> x : a.entrySet()) q.append(q.length() == 0 ? '?' : '&').append(x.getKey()).append('=').append(URLEncoder.encode(x.getValue(), "UTF-8"));
         List<Leg> l = new ArrayList<>();

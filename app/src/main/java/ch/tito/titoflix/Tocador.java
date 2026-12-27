@@ -26,8 +26,11 @@ final class Tocador implements Player.Listener {
         p = criar(c, false);
         p.addListener(this); p.setPlayWhenReady(true); v.setPlayer(p);
     }
-    static ExoPlayer criar(Context c, boolean filme) {
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(Rede.AGENTE).setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10000).setReadTimeoutMs(12000);
+    static ExoPlayer criar(Context c, boolean filme) { return criar(c, filme, null); }
+    /** autorizacao: so para o Jellyfin de casa; nesse caso nao segue para outro endereco. */
+    static ExoPlayer criar(Context c, boolean filme, String autorizacao) {
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(Rede.AGENTE).setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10000).setReadTimeoutMs(autorizacao == null ? 12000 : 30000);
+        if (autorizacao != null) http.setAllowCrossProtocolRedirects(false).setDefaultRequestProperties(Collections.singletonMap("Authorization", autorizacao));
         ExoPlayer p = new ExoPlayer.Builder(c, new DefaultRenderersFactory(c).setEnableDecoderFallback(true))
             .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(c, http))
                 // as tentativas sao nossas: sem isto cada falha viraria varios pedidos ao provedor
@@ -87,7 +90,7 @@ final class Tocador implements Player.Listener {
         List<Faixa> l = new ArrayList<>();
         for (Tracks.Group g : p.getCurrentTracks().getGroups()) if (g.getType() == tipo) for (int i = 0; i < g.length; i++) if (g.isTrackSupported(i)) {
             Format f = g.getTrackFormat(i); Faixa x = new Faixa(); x.grupo = g.getMediaTrackGroup(); x.indice = i; x.ativa = g.isTrackSelected(i);
-            String idioma = f.language == null || f.language.equals("und") ? "Faixa " + (l.size() + 1) : new Locale(f.language).getDisplayLanguage(new Locale("pt", "BR"));
+            String idioma = f.language == null || f.language.equals("und") ? "Faixa " + (l.size() + 1) : Locale.forLanguageTag(f.language).getDisplayName(new Locale("pt", "BR"));
             x.nome = (f.label != null && !f.label.isEmpty() ? f.label + " – " : "") + idioma + (f.channelCount > 2 ? " (" + f.channelCount + " canais)" : ""); l.add(x);
         }
         return l;

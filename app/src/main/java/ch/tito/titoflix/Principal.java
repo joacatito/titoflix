@@ -203,6 +203,11 @@ public class Principal extends Activity {
             int n = banco.ocultarGuia(c.nome, sim); h.post(() -> { Telas.avisar(this, (sim ? "Guia oculto" : "Guia de volta") + (n > 1 ? " nas " + n + " versões deste canal." : " neste canal.")); carregarCanais(); });
         });
     }
+    void telaLocal() {
+        Local s = Local.de(cofre); if (s == null) { Local.conectar(this, cofre, () -> new AlertDialog.Builder(this).setTitle("TitoFlix Local").setMessage("Conectado. Seus filmes e séries aparecem na tela inicial, em TitoFlix Local.").setPositiveButton("OK", null).show()); return; }
+        new AlertDialog.Builder(this).setTitle("TitoFlix Local").setMessage("Servidor: " + s.base.replaceFirst("https?://", "") + "\nUsuário: " + s.nome + (s.base.startsWith("https") ? "" : "\nConexão sem criptografia") + (Local.erro != null ? "\n\n" + Local.erro : "")).setPositiveButton("OK", null).setNeutralButton("Atualizar", (d, w) -> Local.atualizar(this, true))
+            .setNegativeButton("Desconectar", (d, w) -> { if (cofre.temPin()) Telas.pedirPin(this, cofre, () -> Local.desconectar(this)); else Local.desconectar(this); }).show();
+    }
     void chaveLegendas() {
         String k = Legendas.chave(cofre); if (k == null) { digitarChave(); return; }
         new AlertDialog.Builder(this).setTitle("Chave de legendas").setMessage("Uma chave do OpenSubtitles está salva nesta TV.").setPositiveButton("Testar", (d, w) -> testarChave(k, false)).setNeutralButton("Trocar", (d, w) -> digitarChave()).setNegativeButton("Remover", (d, w) -> { cofre.p.edit().remove("legendas").apply(); Telas.avisar(this, "Chave removida."); }).show();
@@ -236,7 +241,7 @@ public class Principal extends Activity {
     }
     void ajustes() {
         boolean hls = cofre.p.getBoolean("hls", false);
-        new AlertDialog.Builder(this).setTitle("Configurações").setItems(new String[] { "Atualizar tudo", "Categorias bloqueadas", cofre.temPin() ? "Trocar o PIN" : "Criar PIN", "Formato dos canais: " + (hls ? "HLS" : "TS (troca mais rápida)"), "Horário do guia", "Chave de legendas: " + (cofre.p.contains("legendas") ? "salva" : "falta"), "Minha conta", "Sair da conta" }, (d, w) -> {
+        new AlertDialog.Builder(this).setTitle("Configurações").setItems(new String[] { "Atualizar tudo", "Categorias bloqueadas", cofre.temPin() ? "Trocar o PIN" : "Criar PIN", "Formato dos canais: " + (hls ? "HLS" : "TS (troca mais rápida)"), "Horário do guia", "Chave de legendas: " + (cofre.p.contains("legendas") ? "salva" : "falta"), "TitoFlix Local: " + (Local.ligado(cofre) ? "conectado" : "conectar"), "Minha conta", "Sair da conta" }, (d, w) -> {
             switch (w) {
                 case 0: atualizar(true); break;
                 case 1: Telas.pedirPin(this, cofre, this::escolherBloqueadas); break;
@@ -244,7 +249,8 @@ public class Principal extends Activity {
                 case 3: cofre.p.edit().putBoolean("hls", !hls).apply(); Telas.avisar(this, "Vale a partir do próximo canal."); break;
                 case 4: horarioDoGuia(); break;
                 case 5: chaveLegendas(); break;
-                case 6: long v = cofre.p.getLong("vence", 0); new AlertDialog.Builder(this).setTitle("Minha conta").setMessage(conta.ehM3u() ? "Lista M3U" : "Vencimento: " + (v == 0 ? "não informado" : DateFormat.format("dd/MM/yyyy HH:mm", v)) + "\nTelas ao mesmo tempo: " + cofre.p.getString("telas", "?") + "\nLogin e listas: " + (conta.usaHttp() ? "SEM criptografia" : "criptografados (https)")).setPositiveButton("OK", null).show(); break;
+                case 6: telaLocal(); break;
+                case 7: long v = cofre.p.getLong("vence", 0); new AlertDialog.Builder(this).setTitle("Minha conta").setMessage(conta.ehM3u() ? "Lista M3U" : "Vencimento: " + (v == 0 ? "não informado" : DateFormat.format("dd/MM/yyyy HH:mm", v)) + "\nTelas ao mesmo tempo: " + cofre.p.getString("telas", "?") + "\nLogin e listas: " + (conta.usaHttp() ? "SEM criptografia" : "criptografados (https)")).setPositiveButton("OK", null).show(); break;
                 default: if (cofre.temPin()) Telas.pedirPin(this, cofre, this::confirmarSaida); else confirmarSaida();
             }
         }).show();
@@ -275,7 +281,7 @@ public class Principal extends Activity {
     }
     void confirmarSaida() {
         new AlertDialog.Builder(this).setTitle("Sair da conta?").setMessage("Apaga o login, as listas e os favoritos desta TV. O PIN continua.").setPositiveButton("Sair", (d, w) -> {
-            parar(); cofre.p.edit().remove("conta").remove("listas_em").remove("guia_em").remove("vence").remove("acervo_em").remove("guia_conferidos").remove("extra_em").apply();
+            parar(); if (Local.ligado(cofre)) Local.desconectar(this); cofre.p.edit().remove("conta").remove("listas_em").remove("guia_em").remove("vence").remove("acervo_em").remove("guia_conferidos").remove("extra_em").apply();
             App.rede.execute(() -> { banco.apagarTudo(); h.post(() -> { startActivity(new Intent(this, Menu.class)); finish(); }); });
         }).setNegativeButton("Cancelar", null).show();
     }
@@ -314,7 +320,7 @@ public class Principal extends Activity {
     // ================= ciclo de vida =================
     @Override protected void onStart() {
         super.onStart(); if (raiz == null) return;
-        Estilo.ler(cofre).por(video);
+        Estilo.ler(cofre).por(video, false);
         tocador = new Tocador(this, video, m -> mensagem.setText(m == null ? "" : m));
         if (tocando != null) tocador.tocar(tocando, conta, cofre.p.getBoolean("hls", false));
         minuto.run(); atualizar(false);

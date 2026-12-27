@@ -11,16 +11,16 @@ import java.util.*;
 /** Categorias | capas, para filmes ou series. */
 public class Acervo extends Activity {
     static final String BUSCAR = "*buscar"; static final String[] NOMES = { "Mais recentes", "A–Z", "Melhor nota" };
-    int tipo, ordem, versao, vez; Banco banco; Cofre cofre; Conta conta; String catAtual = Banco.TODOS, busca; long[] ids = {}; List<Canal.Categoria> cats = new ArrayList<>();
+    boolean local; int tipo, ordem, versao, vez; Banco banco; Cofre cofre; Conta conta; String catAtual = Banco.TODOS, busca; long[] ids = {}; List<Canal.Categoria> cats = new ArrayList<>();
     ListView lista; GridView grade; TextView nome, dados, sinopse, vazio; final Handler h = new Handler(Looper.getMainLooper());
     final android.util.LruCache<Long, Object[]> lidos = new android.util.LruCache<>(80);
     final Runnable trocar = () -> { busca = null; carregar(false); }, detalhe = this::mostrarDetalhe;
-    final Runnable pulso = new Runnable() { public void run() { if (vez != Catalogo.vez) { vez = Catalogo.vez; carregarCategorias(false); } else if (ids.length == 0 && Catalogo.estado != null) vazio.setText(Catalogo.estado); h.postDelayed(this, 1000); } };
+    final Runnable pulso = new Runnable() { public void run() { if (vez != Catalogo.vez) { vez = Catalogo.vez; carregarCategorias(false); } else if (ids.length == 0 && estado() != null) vazio.setText(estado()); h.postDelayed(this, 1000); } };
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); tipo = getIntent().getIntExtra("tipo", 1); banco = Banco.de(this); cofre = new Cofre(this); conta = Conta.carregar(cofre); if (conta == null) { finish(); return; } ordem = cofre.p.getInt("ordem" + tipo, 0);
+        super.onCreate(b); tipo = getIntent().getIntExtra("tipo", 1); local = Titulo.ehLocal(tipo); banco = Banco.de(this); cofre = new Cofre(this); conta = Conta.carregar(cofre); if (conta == null) { finish(); return; } ordem = cofre.p.getInt("ordem" + tipo, 0);
         LinearLayout r = new LinearLayout(this); r.setPadding(px(24), px(20), px(24), 0); LinearLayout e = new LinearLayout(this); e.setOrientation(LinearLayout.VERTICAL);
-        TextView marca = Telas.texto(this, 20, Telas.DESTAQUE); marca.setText(tipo == 1 ? "Filmes" : "Séries"); marca.setPadding(px(10), 0, 0, px(8)); e.addView(marca);
+        TextView marca = Telas.texto(this, 20, Telas.DESTAQUE); marca.setText(local ? "TitoFlix Local" : tipo == 1 ? "Filmes" : "Séries"); marca.setPadding(px(10), 0, 0, px(8)); e.addView(marca);
         lista = Telas.lista(this); lista.setAdapter(aCat); e.addView(lista, new LinearLayout.LayoutParams(-1, 0, 1)); r.addView(e, new LinearLayout.LayoutParams(px(212), -1));
         LinearLayout d = new LinearLayout(this); d.setOrientation(LinearLayout.VERTICAL); nome = Telas.texto(this, 20, Telas.TEXTO); d.addView(nome); dados = Telas.texto(this, 13, Telas.DESTAQUE); d.addView(dados);
         sinopse = Telas.texto(this, 13, Telas.FRACO); sinopse.setSingleLine(false); sinopse.setLines(2); sinopse.setMaxLines(2); d.addView(sinopse); LinearLayout.LayoutParams ps = new LinearLayout.LayoutParams(-1, -2); ps.bottomMargin = px(6); sinopse.setLayoutParams(ps);
@@ -36,11 +36,12 @@ public class Acervo extends Activity {
         grade.setOnItemLongClickListener((a, v, i, id) -> { opcoes(ids[i]); return true; });
         vez = Catalogo.vez; carregarCategorias(true);
     }
+    String estado() { return local ? Local.estado : Catalogo.estado; }
     int px(float d) { return Telas.px(this, d); }
 
     void carregarCategorias(boolean inicio) {
         App.consulta.execute(() -> {
-            List<Canal.Categoria> l = new ArrayList<>(); l.add(cat(BUSCAR, "Buscar")); l.add(cat(Banco.CONTINUAR, "Continue assistindo")); l.add(cat(Banco.FAVORITOS, "Favoritos")); l.add(cat(Banco.TODOS, tipo == 1 ? "Todos os filmes" : "Todas as séries"));
+            List<Canal.Categoria> l = new ArrayList<>(); l.add(cat(BUSCAR, "Buscar")); l.add(cat(Banco.CONTINUAR, "Continue assistindo")); l.add(cat(Banco.FAVORITOS, "Favoritos")); l.add(cat(Banco.TODOS, local ? "Tudo" : tipo == 1 ? "Todos os filmes" : "Todas as séries"));
             for (Canal.Categoria k : banco.categorias(tipo)) { k.nome = k.nome.replaceFirst("(?i)^\\s*(filmes?|s[eé]ries?)\\s*[|:-]\\s*", ""); l.add(k); }
             h.post(() -> { if (isDestroyed()) return; cats = l; aCat.notifyDataSetChanged(); int p = 0; for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(catAtual)) p = i; if (inicio) lista.requestFocus(); lista.setSelection(p); carregar(!inicio); });
         });
@@ -56,13 +57,14 @@ public class Acervo extends Activity {
                 boolean foco = grade.hasFocus(); ids = l; lidos.evictAll(); aGrade.notifyDataSetChanged(); int p = 0; if (manter) { p = Math.max(0, Math.min(pos, l.length - 1)); for (int i = 0; i < l.length; i++) if (l[i] == atual) { p = i; break; } }
                 if (l.length > 0) grade.setSelection(p); else if (foco) lista.requestFocus();
                 vazio.setVisibility(l.length == 0 ? View.VISIBLE : View.GONE);
-                vazio.setText(presa ? "Categoria bloqueada.\nAperte OK para digitar o PIN." : q != null ? "Nada encontrado para \"" + q + "\"." : c.equals(Banco.CONTINUAR) ? "O que você começar a assistir aparece aqui." : c.equals(Banco.FAVORITOS) ? "Sem favoritos ainda.\nSegure OK em uma capa para adicionar." : Catalogo.estado != null ? Catalogo.estado : Catalogo.erro != null ? Catalogo.erro + "\nTente em Configurações > Atualizar tudo." : "Nada aqui.");
+                vazio.setText(presa ? "Categoria bloqueada.\nAperte OK para digitar o PIN." : q != null ? "Nada encontrado para \"" + q + "\"." : c.equals(Banco.CONTINUAR) ? "O que você começar a assistir aparece aqui." : c.equals(Banco.FAVORITOS) ? "Sem favoritos ainda.\nSegure OK em uma capa para adicionar." : estado() != null ? estado() : local && Local.erro != null ? Local.erro : !local && Catalogo.erro != null ? Catalogo.erro + "\nTente em Configurações > Atualizar tudo." : "Nada aqui.");
                 if (q != null && l.length > 0) grade.requestFocus(); mostrarDetalhe();
             });
         });
     }
     /** { Titulo, Retomada } com cache curto. */
-    Object[] ler(long id) { Object[] o = lidos.get(id); if (o == null) lidos.put(id, o = new Object[] { banco.titulo(tipo, id), banco.retomada(tipo, id) }); return o; }
+    Object[] ler(long id) { Object[] o = lidos.get(id); if (o == null) lidos.put(id, o = ambos(banco.tipoDe(tipo, id), id)); return o; }
+    private Object[] ambos(int t, long id) { return new Object[] { banco.titulo(t, id), banco.retomada(t, id) }; }
     static String resumo(Titulo t) { StringBuilder s = new StringBuilder(); if (t.ano != null) s.append(t.ano); if (t.nota > 0) s.append(s.length() > 0 ? "  ·  " : "").append("★ ").append(String.format(new Locale("pt", "BR"), "%.1f", t.nota)); if (t.genero != null) s.append(s.length() > 0 ? "  ·  " : "").append(t.genero); return s.toString(); }
     void mostrarDetalhe() {
         int i = grade.getSelectedItemPosition(); Titulo t = i >= 0 && i < ids.length ? (Titulo) ler(ids[i])[0] : null;
@@ -70,7 +72,7 @@ public class Acervo extends Activity {
     }
 
     void clicar(Canal.Categoria k) {
-        if (k.id.equals(BUSCAR)) { Telas.digitar(this, tipo == 1 ? "Buscar filme" : "Buscar série", InputType.TYPE_CLASS_TEXT, 0, s -> { if (s.trim().isEmpty()) return; catAtual = Banco.TODOS; busca = s.trim(); carregar(false); }); return; }
+        if (k.id.equals(BUSCAR)) { Telas.digitar(this, local ? "Buscar no TitoFlix Local" : tipo == 1 ? "Buscar filme" : "Buscar série", InputType.TYPE_CLASS_TEXT, 0, s -> { if (s.trim().isEmpty()) return; catAtual = Banco.TODOS; busca = s.trim(); carregar(false); }); return; }
         if (k.bloqueada && !App.liberado) { Telas.pedirPin(this, cofre, () -> { App.liberado = true; catAtual = k.id; busca = null; carregar(false); }); return; }
         if (!k.id.equals(catAtual) || busca != null) { catAtual = k.id; busca = null; carregar(false); }
         if (ids.length > 0) grade.requestFocus();
@@ -85,10 +87,10 @@ public class Acervo extends Activity {
     void escolher(long id) {
         Object[] o = ler(id); if (o[0] == null) return;
         if (catAtual.equals(Banco.CONTINUAR) && o[1] != null) { ((Titulo.Retomada) o[1]).titulo = (Titulo) o[0]; Exibir.abrir(this, (Titulo.Retomada) o[1]); return; }
-        startActivity(new Intent(this, Detalhe.class).putExtra("tipo", tipo).putExtra("id", id));
+        startActivity(new Intent(this, Detalhe.class).putExtra("tipo", ((Titulo) o[0]).tipo).putExtra("id", id));
     }
     static void perguntarContinuar(Activity a, Titulo t, Runnable depois) {
-        new AlertDialog.Builder(a).setTitle(t.nome).setMessage("Remover de Continue assistindo?").setPositiveButton("Remover", (d, w) -> App.banco.execute(() -> { Banco.de(a).tirarDeContinuar(t.tipo, t.id); App.tela.post(depois); }))
+        new AlertDialog.Builder(a).setTitle(t.nome).setMessage("Remover de Continue assistindo?").setPositiveButton("Remover", (d, w) -> App.banco.execute(() -> { if (Titulo.ehLocal(t.tipo)) Local.tirar(a, Banco.de(a).retomada(t.tipo, t.id)); Banco.de(a).tirarDeContinuar(t.tipo, t.id); App.tela.post(depois); }))
             .setNegativeButton("Cancelar", null).setNeutralButton("Ver detalhes", (d, w) -> a.startActivity(new Intent(a, Detalhe.class).putExtra("tipo", t.tipo).putExtra("id", t.id))).show();
     }
     void opcoes(long id) {
@@ -97,7 +99,7 @@ public class Acervo extends Activity {
         if (catAtual.equals(Banco.FAVORITOS)) { new AlertDialog.Builder(this).setTitle(t.nome).setMessage("Remover dos favoritos?").setPositiveButton("Remover", (d, w) -> favoritar(t)).setNegativeButton("Cancelar", null).show(); return; }
         new AlertDialog.Builder(this).setTitle(t.nome).setItems(new String[] { t.favorito ? "Remover dos favoritos" : "Adicionar aos favoritos" }, (d, w) -> favoritar(t)).show();
     }
-    void favoritar(Titulo t) { boolean f = !t.favorito; t.favorito = f; Telas.avisar(this, f ? "Adicionado aos favoritos." : "Removido dos favoritos."); App.banco.execute(() -> { banco.favoritar(tipo, t.id, f); h.post(() -> { if (catAtual.equals(Banco.FAVORITOS)) carregar(true); else { mostrarDetalhe(); aGrade.notifyDataSetChanged(); } }); }); }
+    void favoritar(Titulo t) { boolean f = !t.favorito; t.favorito = f; Telas.avisar(this, f ? "Adicionado aos favoritos." : "Removido dos favoritos."); if (local) Local.favoritar(this, t.id, f); App.banco.execute(() -> { banco.favoritar(t.tipo, t.id, f); h.post(() -> { if (catAtual.equals(Banco.FAVORITOS)) carregar(true); else { mostrarDetalhe(); aGrade.notifyDataSetChanged(); } }); }); }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode(); boolean desce = e.getAction() == KeyEvent.ACTION_DOWN; if (grade == null) return super.dispatchKeyEvent(e);
@@ -108,7 +110,7 @@ public class Acervo extends Activity {
         return super.dispatchKeyEvent(e);
     }
     private boolean voltando;
-    @Override protected void onStart() { super.onStart(); if (grade == null) return; pulso.run(); Catalogo.atualizar(this, conta, false); if (voltando) App.banco.execute(() -> h.post(() -> carregar(true))); voltando = true; }
+    @Override protected void onStart() { super.onStart(); if (grade == null) return; pulso.run(); if (local) Local.atualizar(this, false); else Catalogo.atualizar(this, conta, false); if (voltando) App.banco.execute(() -> h.post(() -> carregar(true))); voltando = true; }
     @Override protected void onStop() { super.onStop(); h.removeCallbacks(pulso); }
 
     final BaseAdapter aCat = new BaseAdapter() {
@@ -121,6 +123,6 @@ public class Acervo extends Activity {
     };
     final BaseAdapter aGrade = new BaseAdapter() {
         public int getCount() { return ids.length; } public Object getItem(int i) { return i; } public long getItemId(int i) { return i; }
-        public View getView(int i, View v, ViewGroup g) { Capa c = v == null ? new Capa(Acervo.this, px(124)) : (Capa) v; Object[] o = ler(ids[i]); Titulo.Retomada r = (Titulo.Retomada) o[1]; c.por((Titulo) o[0], r != null && tipo == 2 ? "T" + r.temporada + " E" + r.numero : null, r == null ? 0 : r.pos, r == null ? 0 : r.dur); return c; }
+        public View getView(int i, View v, ViewGroup g) { Capa c = v == null ? new Capa(Acervo.this, px(124)) : (Capa) v; Object[] o = ler(ids[i]); Titulo.Retomada r = (Titulo.Retomada) o[1]; c.por((Titulo) o[0], r != null && Titulo.ehSerie(r.tipo) ? "T" + r.temporada + " E" + r.numero : null, r == null ? 0 : r.pos, r == null ? 0 : r.dur); return c; }
     };
 }

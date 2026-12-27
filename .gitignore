@@ -8,6 +8,9 @@ dist/
 *.jks
 *.keystore
 chave.properties
+# servidor de casa
+casa.crt
+casa.properties
 # editores e sistema
 .idea/
 *.iml

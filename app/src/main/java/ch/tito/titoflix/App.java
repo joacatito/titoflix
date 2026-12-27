@@ -10,7 +10,7 @@ import java.util.concurrent.*;
 public class App extends Application implements Application.ActivityLifecycleCallbacks {
     static final Handler tela = new Handler(Looper.getMainLooper());
     /** Filas separadas: banco (ordem garantida), listas e guia, catalogo (demorado) e consultas avulsas. */
-    static final ExecutorService banco = Executors.newSingleThreadExecutor(), rede = Executors.newSingleThreadExecutor(), acervo = Executors.newSingleThreadExecutor(), consulta = Executors.newSingleThreadExecutor();
+    static final ExecutorService banco = Executors.newSingleThreadExecutor(), rede = Executors.newSingleThreadExecutor(), acervo = Executors.newSingleThreadExecutor(), consulta = Executors.newSingleThreadExecutor(), local = Executors.newSingleThreadExecutor();
     /** PIN ja digitado. Volta a travar quando o app sai da tela. */
     static volatile boolean liberado;
     private int visiveis;

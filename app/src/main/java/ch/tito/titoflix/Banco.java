@@ -12,7 +12,7 @@ final class Banco extends SQLiteOpenHelper {
     private static Banco unico;
     static synchronized Banco de(Context c) { if (unico == null) unico = new Banco(c.getApplicationContext()); return unico; }
     static synchronized void esquecer() { if (unico != null) unico.close(); unico = null; }
-    private Banco(Context c) { super(c, "titoflix.db", null, 5); setWriteAheadLoggingEnabled(true); }
+    private Banco(Context c) { super(c, "titoflix.db", null, 6); setWriteAheadLoggingEnabled(true); }
 
     // tipo: 0 = ao vivo (1 e 2 ficam para filmes e series)
     @Override public void onCreate(SQLiteDatabase d) {
@@ -23,7 +23,7 @@ final class Banco extends SQLiteOpenHelper {
         d.execSQL("CREATE TABLE bloqueio(tipo INT, id TEXT, PRIMARY KEY(tipo,id))");
         d.execSQL("CREATE TABLE programa(epg TEXT, inicio INT, fim INT, titulo TEXT, descricao TEXT)");
         d.execSQL("CREATE INDEX programa_i ON programa(epg, inicio)");
-        onUpgrade(d, 1, 5);
+        onUpgrade(d, 1, 6);
     }
     @Override public void onUpgrade(SQLiteDatabase d, int a, int b) { 
         if (a < 2) d.execSQL("CREATE TABLE ajuste(epg TEXT PRIMARY KEY, ms INT)");
@@ -31,6 +31,7 @@ final class Banco extends SQLiteOpenHelper {
             d.execSQL("CREATE TABLE extra(id TEXT PRIMARY KEY, epg TEXT, oculto INT, pendente INT)"); // guia extra, ou guia oculto pelo usuario
             d.execSQL("CREATE TABLE legenda(tipo INT, id INT, nome TEXT, atraso INT, texto TEXT, PRIMARY KEY(tipo,id))");
         }
+        if (a < 6) d.execSQL("CREATE TABLE local(id INTEGER PRIMARY KEY, guid TEXT, tmdb INT)"); // itens do Jellyfin
         if (a == 4) { d.execSQL("DELETE FROM programa WHERE epg LIKE 'pi:%'"); d.execSQL("UPDATE extra SET epg='', pendente=0"); } // a 0.4 usava um servico no Raspberry Pi
         if (a < 3) {
             d.execSQL("CREATE TABLE titulo(tipo INT, id INT, nome TEXT, busca TEXT, categoria TEXT, nota REAL, adicionado INT, hash INT, capa TEXT, ano TEXT, genero TEXT, ext TEXT, sinopse TEXT, elenco TEXT, PRIMARY KEY(tipo,id))");
@@ -148,12 +149,12 @@ final class Banco extends SQLiteOpenHelper {
 
     List<Canal.Categoria> categorias(int tipo) {
         List<Canal.Categoria> l = new ArrayList<>(); String t = "" + tipo;
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT k.id,k.nome,EXISTS(SELECT 1 FROM bloqueio b WHERE b.tipo=k.tipo AND b.id=k.id),(SELECT COUNT(*) FROM titulo n WHERE n.tipo=k.tipo AND n.categoria=k.id)+(SELECT COUNT(*) FROM pertence p WHERE p.tipo=k.tipo AND p.categoria=k.id) t FROM categoria k WHERE k.tipo=? AND t>0 ORDER BY k.ordem", new String[] { t })) {
+        try (Cursor c = getReadableDatabase().rawQuery(Titulo.ehLocal(tipo) ? "SELECT k.id,k.nome,EXISTS(SELECT 1 FROM bloqueio b WHERE b.tipo=3 AND b.id=k.id),(SELECT COUNT(*) FROM titulo n WHERE n.tipo IN (3,4) AND n.categoria=k.id) t FROM categoria k WHERE k.tipo=? ORDER BY k.ordem" : "SELECT k.id,k.nome,EXISTS(SELECT 1 FROM bloqueio b WHERE b.tipo=k.tipo AND b.id=k.id),(SELECT COUNT(*) FROM titulo n WHERE n.tipo=k.tipo AND n.categoria=k.id)+(SELECT COUNT(*) FROM pertence p WHERE p.tipo=k.tipo AND p.categoria=k.id) t FROM categoria k WHERE k.tipo=? AND t>0 ORDER BY k.ordem", new String[] { t })) {
             while (c.moveToNext()) { Canal.Categoria k = new Canal.Categoria(); k.id = c.getString(0); k.nome = c.getString(1); k.bloqueada = c.getInt(2) == 1; k.total = c.getInt(3); l.add(k); }
         }
         return l;
     }
-    void bloquear(int tipo, String id, boolean sim) { getWritableDatabase().execSQL(sim ? "INSERT OR IGNORE INTO bloqueio VALUES(?,?)" : "DELETE FROM bloqueio WHERE tipo=? AND id=?", new Object[] { tipo, id }); }
+    void bloquear(int tipo, String id, boolean sim) { if (tipo == Titulo.FILME_LOCAL) bloquear(Titulo.SERIE_LOCAL, id, sim); getWritableDatabase().execSQL(sim ? "INSERT OR IGNORE INTO bloqueio VALUES(?,?)" : "DELETE FROM bloqueio WHERE tipo=? AND id=?", new Object[] { tipo, id }); }
     boolean bloqueada(int tipo, String categoria) {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT 1 FROM bloqueio WHERE tipo=? AND id=?", new String[] { "" + tipo, categoria })) { return c.moveToFirst(); }
     }
@@ -167,7 +168,7 @@ final class Banco extends SQLiteOpenHelper {
         String fim = ORDENS[ordem];
         if (FAVORITOS.equals(categoria)) { q.append(" JOIN favorito f ON f.tipo=t.tipo AND CAST(f.id AS INTEGER)=t.id"); fim = "f.quando DESC"; }
         else if (CONTINUAR.equals(categoria)) { q.append(" JOIN continuar f ON f.tipo=t.tipo AND f.item=t.id"); fim = "f.quando DESC"; }
-        q.append(" WHERE t.tipo=").append(tipo);
+        q.append(" WHERE t.tipo").append(Titulo.ehLocal(tipo) ? " IN (3,4)" : "=" + tipo);
         if (!categoria.startsWith("*")) { q.append(" AND (t.categoria=? OR t.id IN (SELECT id FROM pertence WHERE tipo=").append(tipo).append(" AND categoria=?))"); a.add(categoria); a.add(categoria); }
         if (busca != null) for (String p : simples(busca).trim().split("\\s+")) { q.append(" AND instr(t.busca,?)>0"); a.add(p); }
         q.append(permitido(liberado)).append(" ORDER BY ").append(fim);
@@ -193,7 +194,7 @@ final class Banco extends SQLiteOpenHelper {
     /** Guarda onde parou. "proximo" (series) passa a ser o ponto de retomada quando o episodio termina. */
     void andamento(Titulo.Retomada r, Titulo.Episodio proximo) {
         SQLiteDatabase d = getWritableDatabase(); boolean fim = terminou(r.pos, r.dur); long agora = System.currentTimeMillis();
-        if (r.pos < 15000 && !fim && r.tipo == Titulo.FILME) return; // abriu e fechou: nao conta
+        if (r.pos < 15000 && !fim && !Titulo.ehSerie(r.tipo)) return; // abriu e fechou: nao conta
         d.beginTransactionNonExclusive();
         try {
             d.execSQL("INSERT OR REPLACE INTO visto VALUES(?,?,?,?,?,?)", new Object[] { r.tipo, r.episodio, r.item, r.pos, r.dur, agora });
@@ -219,12 +220,12 @@ final class Banco extends SQLiteOpenHelper {
     }
     void tirarDeContinuar(int tipo, long item) {
         getWritableDatabase().execSQL("DELETE FROM continuar WHERE tipo=? AND item=?", new Object[] { tipo, item });
-        if (tipo == Titulo.FILME) getWritableDatabase().execSQL("DELETE FROM visto WHERE tipo=1 AND id=?", new Object[] { item });
+        if (!Titulo.ehSerie(tipo)) getWritableDatabase().execSQL("DELETE FROM visto WHERE tipo=? AND id=?", new Object[] { tipo, item });
     }
     /** episodio -> { posicao, duracao } */
-    Map<Long, long[]> vistos(long serie) {
+    Map<Long, long[]> vistos(int tipo, long serie) {
         Map<Long, long[]> m = new HashMap<>();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT id,pos,dur FROM visto WHERE tipo=2 AND item=?", new String[] { "" + serie })) { while (c.moveToNext()) m.put(c.getLong(0), new long[] { c.getLong(1), c.getLong(2) }); }
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id,pos,dur FROM visto WHERE tipo=? AND item=?", new String[] { "" + tipo, "" + serie })) { while (c.moveToNext()) m.put(c.getLong(0), new long[] { c.getLong(1), c.getLong(2) }); }
         return m;
     }
     // ---- guia extra e canais com guia oculto ----
@@ -254,17 +255,58 @@ final class Banco extends SQLiteOpenHelper {
         return ids.size();
     }
 
+    // ---- TitoFlix Local (Jellyfin) ----
+    String guid(long id) { try (Cursor c = getReadableDatabase().rawQuery("SELECT guid FROM local WHERE id=?", new String[] { "" + id })) { return c.moveToFirst() ? c.getString(0) : "nao-encontrado"; } }
+    long tmdbLocal(long id) { try (Cursor c = getReadableDatabase().rawQuery("SELECT tmdb FROM local WHERE id=?", new String[] { "" + id })) { return c.moveToFirst() ? c.getLong(0) : 0; } }
+    /** Na grade local os ids vem misturados: descobre se e filme ou serie. */
+    int tipoDe(int tipo, long id) { if (!Titulo.ehLocal(tipo)) return tipo; try (Cursor c = getReadableDatabase().rawQuery("SELECT tipo FROM titulo WHERE tipo IN (3,4) AND id=?", new String[] { "" + id })) { return c.moveToFirst() ? c.getInt(0) : tipo; } }
+    void guardarLocal(List<Canal.Categoria> cats, List<Titulo> l, Map<Long, Object[]> ids) {
+        SQLiteDatabase d = getWritableDatabase(); d.beginTransactionNonExclusive();
+        try {
+            Set<String> antigas = new HashSet<>(); try (Cursor c = d.rawQuery("SELECT id FROM categoria WHERE tipo=3", null)) { while (c.moveToNext()) antigas.add(c.getString(0)); }
+            d.execSQL("DELETE FROM categoria WHERE tipo=3"); d.execSQL("DELETE FROM titulo WHERE tipo IN (3,4)"); int i = 0;
+            for (Canal.Categoria k : cats) { d.execSQL("INSERT OR REPLACE INTO categoria VALUES(3,?,?,?)", new Object[] { k.id, k.nome, i++ }); if (!antigas.contains(k.id) && pareceAdulto(k.nome)) { d.execSQL("INSERT OR IGNORE INTO bloqueio VALUES(3,?)", new Object[] { k.id }); d.execSQL("INSERT OR IGNORE INTO bloqueio VALUES(4,?)", new Object[] { k.id }); } }
+            for (Titulo t : l) d.execSQL("INSERT OR REPLACE INTO titulo(tipo,id,nome,busca,categoria,nota,adicionado,hash,capa,ano,genero,sinopse) VALUES(?,?,?,?,?,?,?,0,?,?,?,?)", new Object[] { t.tipo, t.id, t.nome, simples(t.nome), t.categoria, t.nota, t.adicionado, t.capa, t.ano, t.genero, t.sinopse });
+            for (Map.Entry<Long, Object[]> e : ids.entrySet()) d.execSQL("INSERT OR REPLACE INTO local VALUES(?,?,?)", new Object[] { e.getKey(), e.getValue()[0], e.getValue()[1] });
+            long agora = System.currentTimeMillis(); for (Titulo t : l) if (t.favorito) d.execSQL("INSERT OR IGNORE INTO favorito VALUES(?,?,?)", new Object[] { t.tipo, "" + t.id, agora }); else d.execSQL("DELETE FROM favorito WHERE tipo=? AND id=?", new Object[] { t.tipo, "" + t.id });
+            d.setTransactionSuccessful();
+        } finally { d.endTransaction(); }
+    }
+    void andamentoLocal(List<Titulo.Retomada> l, List<Long> quando, Map<Long, String> ids) {
+        SQLiteDatabase d = getWritableDatabase(); d.beginTransactionNonExclusive();
+        try {
+            Map<Long, Long> antes = new HashMap<>(); try (Cursor c = d.rawQuery("SELECT item,quando FROM continuar WHERE tipo IN (3,4)", null)) { while (c.moveToNext()) antes.put(c.getLong(0), c.getLong(1)); }
+            d.execSQL("DELETE FROM continuar WHERE tipo IN (3,4)"); long velho = System.currentTimeMillis() - 30 * 86400000L;
+            for (Map.Entry<Long, String> e : ids.entrySet()) d.execSQL("INSERT OR IGNORE INTO local VALUES(?,?,0)", new Object[] { e.getKey(), e.getValue() });
+            for (int i = 0; i < l.size(); i++) {
+                Titulo.Retomada r = l.get(i); Long a = antes.get(r.item); long q = quando.get(i) > 0 ? quando.get(i) : a != null ? a : velho - i;
+                d.execSQL("INSERT OR IGNORE INTO continuar VALUES(?,?,?,?,?,?,NULL,?)", new Object[] { r.tipo, r.item, r.episodio, r.temporada, r.numero, r.nomeEp, q });
+                if (r.pos > 0) d.execSQL("INSERT OR REPLACE INTO visto VALUES(?,?,?,?,?,?)", new Object[] { r.tipo, r.episodio, r.item, r.pos, r.dur, q }); else d.execSQL("DELETE FROM visto WHERE tipo=? AND id=?", new Object[] { r.tipo, r.episodio });
+            }
+            d.setTransactionSuccessful();
+        } finally { d.endTransaction(); }
+    }
+    void vistosLocal(long serie, Map<Long, String> ids, Map<Long, long[]> vistos) {
+        SQLiteDatabase d = getWritableDatabase(); d.beginTransactionNonExclusive();
+        try {
+            for (Map.Entry<Long, String> e : ids.entrySet()) d.execSQL("INSERT OR IGNORE INTO local VALUES(?,?,0)", new Object[] { e.getKey(), e.getValue() });
+            for (Map.Entry<Long, long[]> e : vistos.entrySet()) { long[] v = e.getValue(); if (v == null) d.execSQL("DELETE FROM visto WHERE tipo=4 AND id=?", new Object[] { e.getKey() }); else d.execSQL("INSERT OR REPLACE INTO visto VALUES(4,?,?,?,?,?)", new Object[] { e.getKey(), serie, v[0], v[1], v[2] }); }
+            d.setTransactionSuccessful();
+        } finally { d.endTransaction(); }
+    }
+    void apagarLocal() { SQLiteDatabase d = getWritableDatabase(); for (String t : new String[] { "categoria", "titulo", "favorito", "bloqueio", "visto", "continuar", "legenda" }) d.execSQL("DELETE FROM " + t + " WHERE tipo IN (3,4)"); d.execSQL("DELETE FROM local"); }
+
     // ---- legenda escolhida por video ----
     void guardarLegenda(int tipo, long id, String nome, long atraso, String texto) { getWritableDatabase().execSQL("INSERT OR REPLACE INTO legenda VALUES(?,?,?,?,?)", new Object[] { tipo, id, nome, atraso, texto }); getWritableDatabase().execSQL("DELETE FROM legenda WHERE rowid NOT IN (SELECT rowid FROM legenda ORDER BY rowid DESC LIMIT 60)"); }
     /** Ajuste usado no ultimo episodio visto com legenda baixada: versoes da mesma serie costumam ter a mesma diferenca. */
-    long atrasoDaSerie(long serie, long menos) { try (Cursor c = getReadableDatabase().rawQuery("SELECT l.atraso FROM legenda l JOIN visto v ON v.tipo=l.tipo AND v.id=l.id WHERE l.tipo=2 AND v.item=? AND l.id<>? ORDER BY v.quando DESC LIMIT 1", new String[] { "" + serie, "" + menos })) { return c.moveToFirst() ? c.getLong(0) : 0; } }
+    long atrasoDaSerie(int tipo, long serie, long menos) { try (Cursor c = getReadableDatabase().rawQuery("SELECT l.atraso FROM legenda l JOIN visto v ON v.tipo=l.tipo AND v.id=l.id WHERE l.tipo=? AND v.item=? AND l.id<>? ORDER BY v.quando DESC LIMIT 1", new String[] { "" + tipo, "" + serie, "" + menos })) { return c.moveToFirst() ? c.getLong(0) : 0; } }
     void atrasoLegenda(int tipo, long id, long ms) { getWritableDatabase().execSQL("UPDATE legenda SET atraso=? WHERE tipo=? AND id=?", new Object[] { ms, tipo, id }); }
     void tirarLegenda(int tipo, long id) { getWritableDatabase().execSQL("DELETE FROM legenda WHERE tipo=? AND id=?", new Object[] { tipo, id }); }
     /** { nome, atraso, texto } ou null */
     Object[] legenda(int tipo, long id) { try (Cursor c = getReadableDatabase().rawQuery("SELECT nome,atraso,texto FROM legenda WHERE tipo=? AND id=?", new String[] { "" + tipo, "" + id })) { return c.moveToFirst() ? new Object[] { c.getString(0), c.getLong(1), c.getString(2) } : null; } }
     void apagarTudo() {
         SQLiteDatabase d = getWritableDatabase();
-        for (String t : new String[] { "categoria", "canal", "favorito", "bloqueio", "programa", "ajuste", "extra", "legenda", "titulo", "pertence", "visto", "continuar" }) d.execSQL("DELETE FROM " + t);
+        for (String t : new String[] { "categoria", "canal", "favorito", "bloqueio", "programa", "ajuste", "extra", "legenda", "local", "titulo", "pertence", "visto", "continuar" }) d.execSQL("DELETE FROM " + t);
         synchronized (this) { ajustes = null; }
     }
 }

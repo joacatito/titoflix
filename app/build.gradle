@@ -2,12 +2,24 @@ plugins { id 'com.android.application' }
 android {
   namespace 'ch.tito.titoflix'
   compileSdk 36
-  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 6; versionName "0.6" }
+  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 7; versionName "0.7" }
   // chave.jks e chave.properties ficam fora do git. Sem eles, o APK sai sem assinatura.
   def assinatura = new Properties(); def arq = rootProject.file('chave.properties'); if (arq.exists()) arq.withInputStream { assinatura.load(it) }
   signingConfigs { if (arq.exists()) tito { storeFile rootProject.file(assinatura.arquivo); storePassword assinatura.senhaArquivo; keyAlias assinatura.apelido; keyPassword assinatura.senhaChave } }
   buildTypes { release { minifyEnabled true; shrinkResources true; if (arq.exists()) signingConfig signingConfigs.tito
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+  // Jellyfin de casa: casa.properties (servidor=https://...) e casa.crt (raiz do certificado) ficam fora do git.
+  // A raiz so vale para aquele servidor; o resto do app continua exigindo certificado publico.
+  def casa = new Properties(); def arqCasa = rootProject.file('casa.properties'); if (arqCasa.exists()) arqCasa.withInputStream { casa.load(it) }
+  if (casa.servidor) {
+    def saida = layout.buildDirectory.dir('casa/res').get().asFile; delete saida; ['values', 'raw', 'xml'].each { new File(saida, it).mkdirs() }; def crt = rootProject.file('casa.crt'), alvo = new URI(casa.servidor)
+    new File(saida, 'values/casa.xml').text = "<resources><string name=\"servidor_local\" translatable=\"false\">${casa.servidor}</string></resources>"
+    if (crt.exists() && alvo.scheme == 'https') {
+      new File(saida, 'raw/casa.crt').bytes = crt.bytes
+      new File(saida, 'xml/rede.xml').text = file('src/main/res/xml/rede.xml').text.replace('</network-security-config>', "<domain-config cleartextTrafficPermitted=\"false\"><domain includeSubdomains=\"false\">${alvo.host}</domain><trust-anchors><certificates src=\"@raw/casa\"/></trust-anchors></domain-config></network-security-config>")
+    }
+    sourceSets.release.res.srcDir saida
+  }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   lint { checkReleaseBuilds false; abortOnError false }
   testOptions { unitTests { includeAndroidResources true; all { maxHeapSize '2g'; testLogging { events 'passed','failed'; exceptionFormat 'full'; showStandardStreams true } } } }

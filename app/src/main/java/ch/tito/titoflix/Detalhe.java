@@ -8,12 +8,12 @@ import java.util.*;
 
 /** Ficha do filme, ou temporadas e episodios da serie. */
 public class Detalhe extends Activity {
-    int tipo; long id; Titulo t; Banco banco; Conta conta; Titulo.Retomada ret; TextView nome, dados, sinopse, elenco, estado; LinearLayout botoes; ListView temps, eps; Capa capa;
+    boolean local; int tipo; long id; Titulo t; Banco banco; Conta conta; Titulo.Retomada ret; TextView nome, dados, sinopse, elenco, estado; LinearLayout botoes; ListView temps, eps; Capa capa;
     List<Titulo.Episodio> todos = new ArrayList<>(), daTemp = new ArrayList<>(); List<Integer> numeros = new ArrayList<>(); int temp = -1; Map<Long, long[]> vistos = new HashMap<>(); long duracao; final Handler h = new Handler(Looper.getMainLooper());
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); tipo = getIntent().getIntExtra("tipo", 1); id = getIntent().getLongExtra("id", 0); banco = Banco.de(this); conta = Conta.carregar(new Cofre(this)); t = banco.titulo(tipo, id); if (t == null || conta == null) { finish(); return; }
-        boolean serie = tipo == 2; LinearLayout r = new LinearLayout(this); r.setPadding(px(32), px(26), px(32), px(20)); capa = new Capa(this, px(serie ? 150 : 230)); capa.por(t, null, 0, 0); capa.nome.setVisibility(View.GONE); r.addView(capa, new LinearLayout.LayoutParams(px(serie ? 150 : 230), -2));
+        super.onCreate(b); tipo = getIntent().getIntExtra("tipo", 1); local = Titulo.ehLocal(tipo); id = getIntent().getLongExtra("id", 0); banco = Banco.de(this); conta = Conta.carregar(new Cofre(this)); t = banco.titulo(tipo, id); if (t == null || conta == null) { finish(); return; }
+        boolean serie = Titulo.ehSerie(tipo); LinearLayout r = new LinearLayout(this); r.setPadding(px(32), px(26), px(32), px(20)); capa = new Capa(this, px(serie ? 150 : 230)); capa.por(t, null, 0, 0); capa.nome.setVisibility(View.GONE); r.addView(capa, new LinearLayout.LayoutParams(px(serie ? 150 : 230), -2));
         LinearLayout d = new LinearLayout(this); d.setOrientation(LinearLayout.VERTICAL); nome = Telas.texto(this, 26, Telas.TEXTO); nome.setSingleLine(false); nome.setMaxLines(2); d.addView(nome); dados = Telas.texto(this, 15, Telas.DESTAQUE); d.addView(dados);
         botoes = new LinearLayout(this); botoes.setPadding(0, px(10), 0, px(8)); d.addView(botoes);
         sinopse = Telas.texto(this, 15, Telas.TEXTO); sinopse.setSingleLine(false); sinopse.setMaxLines(serie ? 3 : 9); d.addView(sinopse); elenco = Telas.texto(this, 13, Telas.FRACO); elenco.setSingleLine(false); elenco.setMaxLines(serie ? 1 : 3); elenco.setPadding(0, px(6), 0, px(6)); d.addView(elenco);
@@ -31,34 +31,35 @@ public class Detalhe extends Activity {
     void buscar() {
         App.consulta.execute(() -> {
             try {
-                if (tipo == 1) { Catalogo.Ficha f = Catalogo.filme(conta, id); h.post(() -> { duracao = f.duracao; if (t.sinopse == null) t.sinopse = f.sinopse; if (t.elenco == null) t.elenco = f.elenco; if (t.genero == null) t.genero = f.genero; textos(); }); }
-                else { List<Titulo.Episodio> l = Catalogo.episodios(conta, id); h.post(() -> { todos = l; TreeSet<Integer> n = new TreeSet<>(); for (Titulo.Episodio e : l) n.add(e.temporada); numeros = new ArrayList<>(n); estado.setText(l.isEmpty() ? "O servidor não enviou episódios desta série." : ""); aTemp.notifyDataSetChanged(); if (!l.isEmpty()) { abrirTemporada(ret != null && n.contains(ret.temporada) ? ret.temporada : numeros.get(0), ret == null ? -1 : ret.episodio); temps.setSelection(numeros.indexOf(temp)); montarBotoes(); if (ret == null) eps.requestFocus(); } }); }
-            } catch (java.io.IOException e) { h.post(() -> { if (estado != null) estado.setText(e instanceof Rede.Falha ? e.getMessage() : "Falha ao buscar os episódios."); }); }
+                Local s = local ? Local.de(new Cofre(this)) : null; if (local && s == null) throw new Local.Recusada();
+                if (!Titulo.ehSerie(tipo)) { Catalogo.Ficha f = local ? s.ficha(banco, id) : Catalogo.filme(conta, id); h.post(() -> { duracao = f.duracao; if (t.sinopse == null) t.sinopse = f.sinopse; if (t.elenco == null) t.elenco = f.elenco; if (t.genero == null) t.genero = f.genero; textos(); }); }
+                else { List<Titulo.Episodio> l = local ? s.episodios(banco, id) : Catalogo.episodios(conta, id); final Map<Long, long[]> vs = banco.vistos(tipo, id); h.post(() -> { todos = l; if (local) vistos = vs; TreeSet<Integer> n = new TreeSet<>(Comparator.comparingInt(x -> x == 0 ? 9999 : x)); for (Titulo.Episodio e : l) n.add(e.temporada); numeros = new ArrayList<>(n); estado.setText(l.isEmpty() ? "O servidor não enviou episódios desta série." : ""); aTemp.notifyDataSetChanged(); if (!l.isEmpty()) { abrirTemporada(ret != null && n.contains(ret.temporada) ? ret.temporada : numeros.get(0), ret == null ? -1 : ret.episodio); temps.setSelection(numeros.indexOf(temp)); montarBotoes(); if (ret == null) eps.requestFocus(); } }); }
+            } catch (java.io.IOException e) { h.post(() -> { if (isDestroyed()) return; if (estado == null && local) new AlertDialog.Builder(this).setTitle("TitoFlix Local").setMessage(e.getMessage()).setPositiveButton("OK", null).show(); if (estado != null) estado.setText(e instanceof Rede.Falha || e instanceof Local.Recusada ? e.getMessage() : "Falha ao buscar os episódios."); }); }
         });
     }
     void abrirTemporada(int n, long episodio) { temp = n; daTemp = new ArrayList<>(); int p = 0; for (Titulo.Episodio e : todos) if (e.temporada == n) { if (e.id == episodio) p = daTemp.size(); daTemp.add(e); } aEp.notifyDataSetChanged(); eps.setSelection(p); }
     private Button botao(String s, Runnable r) { Button b = new Button(this); b.setAllCaps(false); b.setTextSize(16); b.setText(s); b.setTextColor(Telas.TEXTO); b.setPadding(px(18), 0, px(18), 0); b.setBackground(Telas.caixa(this, Telas.ATIVO, 6)); b.setOnFocusChangeListener((v, f) -> { v.setBackground(Telas.caixa(this, f ? Telas.DESTAQUE : Telas.ATIVO, 6)); b.setTextColor(f ? 0xFF000000 : Telas.TEXTO); }); b.setOnClickListener(v -> r.run()); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, px(42)); p.rightMargin = px(10); botoes.addView(b, p); return b; }
     void montarBotoes() {
         boolean tinha = botoes.hasFocus() || botoes.getChildCount() == 0; botoes.removeAllViews();
-        if (tipo == 1) { if (ret != null && ret.pos > 0) { botao("Continuar de " + Titulo.tempo(ret.pos), () -> tocarFilme(false)); botao("Do começo", () -> tocarFilme(true)); } else botao("Assistir", () -> tocarFilme(true)); }
+        if (!Titulo.ehSerie(tipo)) { if (ret != null && ret.pos > 0) { botao("Continuar de " + Titulo.tempo(ret.pos), () -> tocarFilme(false)); botao("Do começo", () -> tocarFilme(true)); } else botao("Assistir", () -> tocarFilme(true)); }
         else if (ret != null) botao((ret.pos > 0 ? "Continuar" : "Assistir") + " T" + ret.temporada + " E" + ret.numero, () -> { ret.titulo = t; Exibir.abrir(this, ret); });
         else if (!todos.isEmpty()) botao("Assistir T" + todos.get(0).temporada + " E" + todos.get(0).numero, () -> tocar(todos.get(0), true));
-        botao(t.favorito ? "★ Remover dos favoritos" : "☆ Favoritar", () -> { t.favorito = !t.favorito; boolean f = t.favorito; App.banco.execute(() -> banco.favoritar(tipo, id, f)); Button x = (Button) botoes.getChildAt(botoes.getChildCount() - 1); x.setText(f ? "★ Remover dos favoritos" : "☆ Favoritar"); });
+        botao(t.favorito ? "★ Remover dos favoritos" : "☆ Favoritar", () -> { t.favorito = !t.favorito; boolean f = t.favorito; App.banco.execute(() -> banco.favoritar(tipo, id, f)); if (local) Local.favoritar(this, id, f); Button x = (Button) botoes.getChildAt(botoes.getChildCount() - 1); x.setText(f ? "★ Remover dos favoritos" : "☆ Favoritar"); });
         if (tinha) botoes.getChildAt(0).requestFocus();
     }
-    void tocarFilme(boolean zero) { Titulo.Retomada r = new Titulo.Retomada(); r.tipo = 1; r.item = r.episodio = id; r.ext = t.ext; r.titulo = t; if (!zero) { r.pos = ret.pos; r.dur = ret.dur; } Exibir.abrir(this, r); }
-    void tocar(Titulo.Episodio e, boolean retomar) { Titulo.Retomada r = new Titulo.Retomada(); r.tipo = 2; r.item = id; r.episodio = e.id; r.temporada = e.temporada; r.numero = e.numero; r.nomeEp = e.nome; r.ext = e.ext; r.titulo = t; long[] v = vistos.get(e.id); if (retomar && v != null && !Banco.terminou(v[0], v[1])) { r.pos = v[0]; r.dur = v[1]; } Exibir.abrir(this, r); }
+    void tocarFilme(boolean zero) { Titulo.Retomada r = new Titulo.Retomada(); r.tipo = tipo; r.item = r.episodio = id; r.ext = t.ext; r.titulo = t; if (!zero) { r.pos = ret.pos; r.dur = ret.dur; } Exibir.abrir(this, r); }
+    void tocar(Titulo.Episodio e, boolean retomar) { Titulo.Retomada r = new Titulo.Retomada(); r.tipo = tipo; r.item = id; r.episodio = e.id; r.temporada = e.temporada; r.numero = e.numero; r.nomeEp = e.nome; r.ext = e.ext; r.titulo = t; long[] v = vistos.get(e.id); if (retomar && v != null && !Banco.terminou(v[0], v[1])) { r.pos = v[0]; r.dur = v[1]; } Exibir.abrir(this, r); }
     void opcoesEp(Titulo.Episodio e) {
         long[] v = vistos.get(e.id); boolean fim = v != null && Banco.terminou(v[0], v[1]);
         new AlertDialog.Builder(this).setTitle(e.numero + ". " + e.nome).setItems(new String[] { "Assistir do começo", fim ? "Marcar como não visto" : "Marcar como visto" }, (d, w) -> {
             if (w == 0) { tocar(e, false); return; }
-            App.banco.execute(() -> { if (fim) banco.getWritableDatabase().execSQL("DELETE FROM visto WHERE tipo=2 AND id=?", new Object[] { e.id }); else banco.getWritableDatabase().execSQL("INSERT OR REPLACE INTO visto VALUES(2,?,?,1,1,?)", new Object[] { e.id, id, System.currentTimeMillis() }); Map<Long, long[]> m = banco.vistos(id); h.post(() -> { vistos = m; aEp.notifyDataSetChanged(); }); });
+            if (local) Local.marcar(this, e.id, !fim); App.banco.execute(() -> { if (fim) banco.getWritableDatabase().execSQL("DELETE FROM visto WHERE tipo=? AND id=?", new Object[] { tipo, e.id }); else banco.getWritableDatabase().execSQL("INSERT OR REPLACE INTO visto VALUES(?,?,?,1,1,?)", new Object[] { tipo, e.id, id, System.currentTimeMillis() }); Map<Long, long[]> m = banco.vistos(tipo, id); h.post(() -> { vistos = m; aEp.notifyDataSetChanged(); }); });
         }).show();
     }
     @Override protected void onStart() { super.onStart(); if (t == null) return; if (!App.liberado && banco.tituloBloqueado(tipo, id)) { finish(); return; } textos();
         App.banco.execute(() -> { // mesma fila que grava o andamento: le depois da gravacao
-            Titulo.Retomada x = banco.retomada(tipo, id); Map<Long, long[]> m = tipo == 2 ? banco.vistos(id) : vistos;
-            h.post(() -> { ret = x; vistos = m; if (tipo == 2) { if (ret != null && !todos.isEmpty()) { abrirTemporada(ret.temporada, ret.episodio); temps.setSelection(numeros.indexOf(temp)); } aEp.notifyDataSetChanged(); } montarBotoes(); });
+            Titulo.Retomada x = banco.retomada(tipo, id); Map<Long, long[]> m = Titulo.ehSerie(tipo) ? banco.vistos(tipo, id) : vistos;
+            h.post(() -> { ret = x; vistos = m; if (Titulo.ehSerie(tipo)) { if (ret != null && !todos.isEmpty()) { abrirTemporada(ret.temporada, ret.episodio); temps.setSelection(numeros.indexOf(temp)); } aEp.notifyDataSetChanged(); } montarBotoes(); });
         });
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -74,7 +75,7 @@ public class Detalhe extends Activity {
     private LinearLayout linha(int alt) { LinearLayout l = new LinearLayout(this); l.setGravity(Gravity.CENTER_VERTICAL); l.setPadding(px(10), 0, px(10), 0); l.setLayoutParams(new AbsListView.LayoutParams(-1, px(alt))); l.addView(Telas.texto(this, 15, Telas.TEXTO), new LinearLayout.LayoutParams(0, -2, 1)); l.addView(Telas.texto(this, 12, Telas.FRACO)); return l; }
     final BaseAdapter aTemp = new BaseAdapter() {
         public int getCount() { return numeros.size(); } public Object getItem(int i) { return i; } public long getItemId(int i) { return i; }
-        public View getView(int i, View v, ViewGroup g) { LinearLayout l = v == null ? linha(38) : (LinearLayout) v; ((TextView) l.getChildAt(0)).setText("Temporada " + numeros.get(i)); Telas.pintar(l, temps.hasFocus() && temps.getSelectedItemPosition() == i, numeros.get(i) == temp); return l; }
+        public View getView(int i, View v, ViewGroup g) { LinearLayout l = v == null ? linha(38) : (LinearLayout) v; ((TextView) l.getChildAt(0)).setText(numeros.get(i) == 0 ? "Especiais" : "Temporada " + numeros.get(i)); Telas.pintar(l, temps.hasFocus() && temps.getSelectedItemPosition() == i, numeros.get(i) == temp); return l; }
     };
     final BaseAdapter aEp = new BaseAdapter() {
         public int getCount() { return daTemp.size(); } public Object getItem(int i) { return i; } public long getItemId(int i) { return i; }
