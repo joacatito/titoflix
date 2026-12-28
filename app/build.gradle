@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'ch.tito.titoflix'
   compileSdk 36
-  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 10; versionName "0.10" }
+  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 11; versionName "0.11" }
   // chave.jks e chave.properties ficam fora do git. Sem eles, o APK sai sem assinatura.
   def assinatura = new Properties(); def arq = rootProject.file('chave.properties'); if (arq.exists()) arq.withInputStream { assinatura.load(it) }
   signingConfigs { if (arq.exists()) tito { storeFile rootProject.file(assinatura.arquivo); storePassword assinatura.senhaArquivo; keyAlias assinatura.apelido; keyPassword assinatura.senhaChave } }
@@ -22,7 +22,12 @@ android {
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   lint { checkReleaseBuilds false; abortOnError false }
-  testOptions { unitTests { includeAndroidResources true; all { maxHeapSize '2g'; testLogging { events 'passed','failed'; exceptionFormat 'full'; showStandardStreams true } } } }
+  // Testes rapidos (src/test) rodam sempre. Os de tela (src/testeTela) usam o Robolectric: -PtestesDeTela
+  testOptions { unitTests.all { testLogging { events 'passed', 'failed'; exceptionFormat 'full' } } }
+  if (project.hasProperty('testesDeTela')) {
+    sourceSets.test { java.srcDir 'src/testeTela/java'; resources.srcDir 'src/testeTela/resources' }
+    testOptions { unitTests { includeAndroidResources true; all { maxHeapSize '2g' } } }
+  }
 }
 dependencies {
   def m = '1.11.2'
@@ -30,5 +35,5 @@ dependencies {
   implementation "androidx.media3:media3-exoplayer-hls:$m"
   implementation "androidx.media3:media3-ui:$m"
   testImplementation 'junit:junit:4.13.2'
-  testImplementation 'org.robolectric:robolectric:4.16.1'
+  if (project.hasProperty('testesDeTela')) testImplementation 'org.robolectric:robolectric:4.16.1'
 }

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Ative uma vez por copia do repositorio: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+# A analise le os arquivos do disco: eles tem de ser os mesmos do commit.
+SOBRA="$(git diff --name-only; git ls-files --others --exclude-standard -- app qualidade scripts .github .githooks)"
+if [ -n "$SOBRA" ]; then
+  echo "Há mudanças fora deste commit. Use git add ou git stash antes:"; echo "$SOBRA"; exit 1
+fi
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
+exec bash scripts/verificar.sh

@@ -14,7 +14,7 @@ done
 if [ -z "$ADB" ]; then echo "adb nao encontrado."; exit 1; fi
 a() { "$ADB" -s "$ALVO" "$@" </dev/null 2>&1 | tr -d '\r'; }
 "$ADB" connect "$ALVO"
-for i in 1 2 3 4 5 6 7 8 9 10; do [ "$(a get-state)" = "device" ] && break; sleep 2; done
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(a get-state)" = "device" ] && break; sleep 2; done
 if [ "$(a get-state)" != "device" ]; then echo "Nao conectou. Nada foi alterado."; exit 1; fi
 MODELO="$(a shell getprop ro.product.model)"
 if [ "$MODELO" != "BRAVIA TL" ]; then echo "Aparelho inesperado: $MODELO. Nada foi alterado."; exit 1; fi

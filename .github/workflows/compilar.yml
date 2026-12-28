@@ -1,20 +1,31 @@
-# Confere o Gradle Wrapper, compila sem a chave de assinatura e roda os testes de seguranca.
+# A mesma analise que roda antes de cada commit, mais os testes de tela.
 name: Compilar
 on:
   push: { branches: [main] }
   pull_request: { branches: [main] }
 permissions: {}
 jobs:
-  compilar:
+  verificar:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 } # o gitleaks le o historico inteiro
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21" }
-      - run: ./gradlew --no-daemon assembleRelease
-      - run: ./gradlew --no-daemon testReleaseUnitTest --tests '*Seguranca'
+      - run: bash scripts/verificar.sh
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true # informativo ate a primeira rodada verde; depois, tire esta linha
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21" }
+      - run: ./gradlew --no-daemon testReleaseUnitTest -PtestesDeTela

@@ -12,7 +12,7 @@ if [ -z "$ADB" ]; then echo "adb nao encontrado."; exit 1; fi
 a() { "$ADB" -s "$ALVO" "$@" </dev/null 2>&1 | tr -d '\r'; }
 "$ADB" connect "$ALVO" >/dev/null
 trap '"$ADB" disconnect "$ALVO" >/dev/null 2>&1' EXIT
-for i in 1 2 3 4 5 6 7 8 9 10; do [ "$(a get-state)" = "device" ] && break; sleep 2; done
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(a get-state)" = "device" ] && break; sleep 2; done
 if [ "$(a get-state)" != "device" ]; then echo "Nao conectou na TV."; exit 1; fi
 
 echo "Na TV: TitoFlix > Configurações > Chave de legendas (deixe o campo aberto)."
