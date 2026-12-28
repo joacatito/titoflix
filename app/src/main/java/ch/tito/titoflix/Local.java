@@ -24,7 +24,7 @@ final class Local {
     private static String aparelho(Cofre f) { String a = f.p.getString("aparelho", null); if (a == null) { a = UUID.randomUUID().toString(); f.p.edit().putString("aparelho", a).apply(); } return a; }
 
     // ================= rede =================
-    String autorizacao() { return "MediaBrowser Client=\"TitoFlix\", Device=\"" + Build.MODEL.replaceAll("[^A-Za-z0-9 ._-]", "") + "\", DeviceId=\"" + aparelho + "\", Version=\"0.7\"" + (token == null ? "" : ", Token=\"" + token + "\""); }
+    String autorizacao() { return "MediaBrowser Client=\"TitoFlix\", Device=\"" + Build.MODEL.replaceAll("[^A-Za-z0-9 ._-]", "") + "\", DeviceId=\"" + aparelho + "\", Version=\"0.8\"" + (token == null ? "" : ", Token=\"" + token + "\""); }
     private static String conferir(String s) throws IOException {
         s = s.trim().replaceFirst("/+$", ""); if (!s.matches("(?i)https?://.*")) s = "https://" + s;
         URL u; try { u = new URL(s); } catch (MalformedURLException e) { throw new Rede.Falha("Endereço inválido."); } if (u.getHost().isEmpty() || u.getUserInfo() != null) throw new Rede.Falha("Endereço inválido.");
@@ -37,7 +37,7 @@ final class Local {
             c.setRequestProperty("Authorization", autorizacao()); c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("User-Agent", Rede.AGENTE);
             try {
                 if (metodo.equals("POST")) { byte[] b = (corpo == null ? "" : corpo).getBytes(StandardCharsets.UTF_8); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.length); try (OutputStream o = c.getOutputStream()) { o.write(b); } }
-                int r = c.getResponseCode(); if (r == 401) throw new Recusada(); if (r >= 300) throw new Rede.Falha(r == 403 ? "Seu usuário do Jellyfin não tem permissão para isso." : r == 404 ? "O Jellyfin não encontrou este item. Atualize o TitoFlix Local." : "O Jellyfin respondeu com erro " + r + ".");
+                int r = c.getResponseCode(); if (r == 401) throw new Recusada(); if (r >= 300) throw new Rede.Falha(r >= 502 && r <= 504 ? "O servidor de casa respondeu, mas o Jellyfin está fora do ar (erro " + r + "). Espere um minuto ou reinicie o Jellyfin." : r == 403 ? "Seu usuário do Jellyfin não tem permissão para isso." : r == 404 ? "O Jellyfin não encontrou este item. Atualize o TitoFlix Local." : "O Jellyfin respondeu com erro " + r + ".");
                 try (InputStream in = r == 204 ? new ByteArrayInputStream(new byte[0]) : c.getInputStream()) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > 24 << 20) throw new Rede.Falha("Resposta grande demais do Jellyfin."); } return o.toString("UTF-8"); }
             } finally { c.disconnect(); }
         } catch (Rede.Falha | Recusada e) { throw e;

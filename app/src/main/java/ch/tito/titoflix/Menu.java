@@ -30,7 +30,7 @@ public class Menu extends Activity {
         LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(-1, -2); pb.topMargin = Telas.px(this, 18); r.addView(botoes, pb);
         titulo = Telas.texto(this, 17, Telas.TEXTO); titulo.setText("Continue assistindo"); titulo.setPadding(0, Telas.px(this, 22), 0, Telas.px(this, 4)); r.addView(titulo);
         fila = new GridView(this); fila.setNumColumns(6); fila.setHorizontalSpacing(Telas.px(this, 14)); fila.setSelector(new Anel(getResources().getDisplayMetrics().density)); fila.setDrawSelectorOnTop(true); fila.setVerticalScrollBarEnabled(false); fila.setClipToPadding(false); fila.setAdapter(aFila);
-        fila.setOnItemClickListener((a, v, i, id) -> Exibir.abrir(this, itens.get(i)));
+        fila.setOnItemClickListener((a, v, i, id) -> { Titulo.Retomada x = itens.get(i); if (Titulo.ehSerie(x.tipo)) startActivity(new Intent(this, Detalhe.class).putExtra("tipo", x.tipo).putExtra("id", x.item)); else Exibir.abrir(this, x); }); // serie abre a pagina dela, no episodio em andamento
         fila.setOnItemLongClickListener((a, v, i, id) -> { Acervo.perguntarContinuar(this, itens.get(i).titulo, this::carregar); return true; });
         r.addView(fila, new LinearLayout.LayoutParams(-1, 0, 1)); aviso = Telas.texto(this, 13, Telas.FRACO); aviso.setPadding(0, 0, 0, Telas.px(this, 14)); r.addView(aviso); setContentView(r); botoes.getChildAt(0).requestFocus();
     }
