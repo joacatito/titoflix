@@ -8,7 +8,7 @@ import java.net.*;
  * redirecionamentos.
  */
 public final class Rede {
-    public static final String AGENTE = "TitoFlix/0.11";
+    public static final String AGENTE = "TitoFlix/0.12";
 
     /** Mensagem segura para a tela: nunca contem o endereco completo. */
     public static class Falha extends IOException {

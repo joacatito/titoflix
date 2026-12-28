@@ -16,7 +16,6 @@ import javax.crypto.spec.*;
 
 /** Login cifrado com chave do chip/Keystore da TV, PIN em hash e preferencias simples. */
 public final class Cofre {
-    static SecretKey chaveTeste;
     public final SharedPreferences p;
 
     public Cofre(Context c) {
@@ -24,7 +23,6 @@ public final class Cofre {
     }
 
     private static SecretKey chave() throws Exception {
-        if (chaveTeste != null) return chaveTeste;
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
         SecretKey k = (SecretKey) ks.getKey("titoflix", null);

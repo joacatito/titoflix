@@ -90,9 +90,26 @@ Mudou uma tabela? Aumente a versão e escreva o passo em `onUpgrade`. Nunca recr
 
 - **Formatação:** google-java-format, estilo AOSP. Não se discute, se roda.
 - **PMD** (`qualidade/pmd.xml`): só regras de defeito provável. Uma exceção pontual leva `// NOPMD: motivo`.
-- **Testes rápidos** (`app/src/test`): arquitetura e entradas hostis, em Java puro. Barram o commit.
-- **Testes de tela** (`app/src/testeTela`): Robolectric, com `-PtestesDeTela`. Rodam no GitHub.
+- **Unitários** (`app/src/test`): regras puras, entradas hostis e arquitetura, em segundos. Barram o commit.
+- **Integração** (`app/src/androidTest`): o app num Android TV de verdade, contra servidores falsos. Barram o GitHub.
 - **CodeQL:** `security-extended`, no GitHub e em `verificar.sh --completo`.
+
+## Testes
+
+| Arquivo | Confere |
+|---|---|
+| `SrtTeste`, `FusoTeste`, `NomeTeste`, `TituloTeste` | legenda, correção de horário, nomes de canal, duração |
+| `ListasTeste`, `TextosTeste`, `BancoRegrasTeste` | M3U, hora do guia, codificações, categoria adulta, fim de vídeo |
+| `Seguranca`, `Arquitetura` | entrada hostil e as regras deste documento |
+| `CofreTeste` | cifra no Keystore real, dado adulterado, trava do PIN |
+| `BancoTeste` | atualização de versões antigas, favoritos, bloqueio, andamento, guia, legendas |
+| `ProvedorTeste` | login, canais, guia, catálogo e episódios, com o servidor certo, torto e fora do ar |
+| `JellyfinTeste` | pareamento, acervo, andamento, avisos ao servidor, desconexão |
+| `TelaTeste` | uso pelo controle: entrar, tocar, trocar de canal, PIN, retomar, legenda |
+
+`Cenario` monta o ponto de partida: app zerado e um provedor falso em `127.0.0.1`. O app de teste se chama `ch.tito.titoflix.teste` e fica ao lado do verdadeiro, sem tocar nos dados dele. `scripts/testar_emulador.sh` só aceita emulador e, no fim, procura o login falso no logcat.
+
+**O que os testes não cobrem:** o provedor, o Jellyfin e o OpenSubtitles reais, os decodificadores da TV (HEVC, 4K, DTS) e o certificado de casa. Isso se confere na TV.
 
 ## Dívida técnica
 
@@ -104,4 +121,4 @@ Os limites de linhas destes três arquivos estão no teste: podem encolher, não
 | `dados/Banco` (1.120) | todo o SQL num arquivo | separar canais, acervo e andamento |
 | `tela/Exibir` (990) | player e menus de legenda juntos | tirar o menu de legendas |
 
-Também em aberto: a versão do app aparece à mão em três lugares além do `build.gradle` (`Rede`, `Legendas`, `Local`), e os testes de tela ainda não tiveram a primeira rodada verde no GitHub.
+Também em aberto: a versão do app aparece à mão em três lugares além do `build.gradle` (`Rede`, `Legendas`, `Local`).

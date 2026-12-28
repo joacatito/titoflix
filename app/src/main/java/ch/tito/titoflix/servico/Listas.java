@@ -435,10 +435,11 @@ public final class Listas {
     static long hora(String s, java.time.ZoneId zona) {
         try {
             s = s.trim();
+            String n = s.split("\\D", 2)[0]; // so os algarismos: a hora pode vir sem os segundos
             int[] v = new int[6];
             int[] p = {0, 4, 6, 8, 10, 12, 14};
             for (int i = 0; i < 6; i++)
-                v[i] = s.length() >= p[i + 1] ? Integer.parseInt(s.substring(p[i], p[i + 1])) : 0;
+                v[i] = n.length() >= p[i + 1] ? Integer.parseInt(n.substring(p[i], p[i + 1])) : 0;
             java.time.LocalDateTime d =
                     java.time.LocalDateTime.of(v[0], v[1], v[2], v[3], v[4], v[5]);
             long t = d.toEpochSecond(java.time.ZoneOffset.UTC);

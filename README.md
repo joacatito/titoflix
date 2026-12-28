@@ -72,7 +72,10 @@ A partir daí, cada `git commit` analisa segredos, formatação, defeitos prová
 
     bash scripts/verificar.sh              # o mesmo, à mão
     bash scripts/verificar.sh --corrigir   # arruma a formatação
-    bash scripts/verificar.sh --completo   # inclui o CodeQL
+    bash scripts/verificar.sh --completo   # inclui o CodeQL e a integração
+    bash scripts/testar_emulador.sh        # só a integração, num emulador ligado
+
+Os testes de integração usam o app inteiro num emulador de Android TV, com um provedor e um Jellyfin falsos. Para criar o emulador: Android Studio > Device Manager > TV, com Android 11.
 
 O GitHub repete tudo a cada push e avisa sobre bibliotecas com falha conhecida.
 

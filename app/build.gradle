@@ -2,12 +2,14 @@ plugins { id 'com.android.application' }
 android {
   namespace 'ch.tito.titoflix'
   compileSdk 36
-  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 11; versionName "0.11" }
+  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 12; versionName "0.12"; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
   // chave.jks e chave.properties ficam fora do git. Sem eles, o APK sai sem assinatura.
   def assinatura = new Properties(); def arq = rootProject.file('chave.properties'); if (arq.exists()) arq.withInputStream { assinatura.load(it) }
   signingConfigs { if (arq.exists()) tito { storeFile rootProject.file(assinatura.arquivo); storePassword assinatura.senhaArquivo; keyAlias assinatura.apelido; keyPassword assinatura.senhaChave } }
   buildTypes { release { minifyEnabled true; shrinkResources true; if (arq.exists()) signingConfig signingConfigs.tito
-      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') }
+    // os testes instalam outro app, ao lado do verdadeiro: nunca mexem no login nem nos favoritos dele
+    debug { applicationIdSuffix '.teste' } }
   // Jellyfin de casa: casa.properties (servidor=https://...) e casa.crt (raiz do certificado) ficam fora do git.
   // A raiz so vale para aquele servidor; o resto do app continua exigindo certificado publico.
   def casa = new Properties(); def arqCasa = rootProject.file('casa.properties'); if (arqCasa.exists()) arqCasa.withInputStream { casa.load(it) }
@@ -22,12 +24,9 @@ android {
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   lint { checkReleaseBuilds false; abortOnError false }
-  // Testes rapidos (src/test) rodam sempre. Os de tela (src/testeTela) usam o Robolectric: -PtestesDeTela
-  testOptions { unitTests.all { testLogging { events 'passed', 'failed'; exceptionFormat 'full' } } }
-  if (project.hasProperty('testesDeTela')) {
-    sourceSets.test { java.srcDir 'src/testeTela/java'; resources.srcDir 'src/testeTela/resources' }
-    testOptions { unitTests { includeAndroidResources true; all { maxHeapSize '2g' } } }
-  }
+  // src/test: unitarios, em Java puro, antes de cada commit.
+  // src/androidTest: integracao, num Android de verdade (scripts/testar_emulador.sh).
+  testOptions { unitTests.all { testLogging { events 'failed'; exceptionFormat 'full' } } }
 }
 dependencies {
   def m = '1.11.2'
@@ -35,5 +34,5 @@ dependencies {
   implementation "androidx.media3:media3-exoplayer-hls:$m"
   implementation "androidx.media3:media3-ui:$m"
   testImplementation 'junit:junit:4.13.2'
-  if (project.hasProperty('testesDeTela')) testImplementation 'org.robolectric:robolectric:4.16.1'
+  androidTestImplementation 'androidx.test:runner:1.7.0'
 }

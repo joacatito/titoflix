@@ -17,7 +17,7 @@ import java.util.regex.*;
  * api.opensubtitles.com.
  */
 public final class Legendas {
-    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.11";
+    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.12";
     private static final String[][] IDIOMAS = {
         {"pt-br", "Português (Brasil)"}, {"pt-pt", "Português (Portugal)"}, {"en", "Inglês"}
     };
@@ -150,9 +150,14 @@ public final class Legendas {
                     .append(x.getKey())
                     .append('=')
                     .append(URLEncoder.encode(x.getValue(), "UTF-8"));
+        return interpretar(pedir(chave, "/subtitles" + q, null));
+    }
+
+    /** Da resposta do servico para a lista da tela: portugues primeiro, maquina por ultimo. */
+    static List<Leg> interpretar(String json) throws IOException {
         List<Leg> l = new ArrayList<>();
         try {
-            JSONArray d = new JSONObject(pedir(chave, "/subtitles" + q, null)).optJSONArray("data");
+            JSONArray d = new JSONObject(json).optJSONArray("data");
             for (int i = 0; d != null && i < d.length(); i++) {
                 JSONObject o = d.getJSONObject(i).optJSONObject("attributes");
                 JSONArray f = o == null ? null : o.optJSONArray("files");

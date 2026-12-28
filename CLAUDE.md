@@ -39,14 +39,17 @@ O Claude não faz push: quem publica é o Joaquim.
 - Código e comentários em português. Comentário explica o motivo, não repete a linha.
 - Formatação por `verificar.sh --corrigir`.
 - `catch` vazio só com o motivo ao lado.
-- Consertou um defeito: escreva o teste que o pegaria.
+- Função nova ou mudada leva teste no mesmo commit: conta pura em `app/src/test`; banco, rede ou tela em `app/src/androidTest`, a partir de `Cenario`.
+- Consertou um defeito: escreva antes o teste que falha por causa dele.
+- Teste que falha às vezes é defeito: ache a causa. Não use pausa fixa; espere a condição com `ate(...)`.
+- Teste só usa dados inventados e servidor em `127.0.0.1`. Nunca a TV, a conta ou o Jellyfin de verdade.
 - Mensagem para a pessoa diz o que houve e o que fazer, sem termo técnico.
 - Tudo tem de funcionar só com o controle remoto, com o foco sempre visível.
 
 ## Entregar uma versão
 
 1. Suba `versionCode` e `versionName` em `app/build.gradle` e a versão em `Rede`, `Legendas` e `Local`.
-2. Rode `bash scripts/verificar.sh --completo`.
+2. Ligue um emulador de Android TV e rode `bash scripts/verificar.sh --completo`. Se a integração aparecer como PULADA, a versão não está pronta.
 3. Instale **por cima** da versão anterior num emulador, com dados fictícios, e confira: login mantido, canal ao vivo, filme, página de série, favoritos na ordem, TitoFlix Local com legenda, guia extra e PIN.
 4. Procure no logcat por `FATAL` e por endereço com login. O esperado é nada.
 5. Atualize o README se algo visível mudou.

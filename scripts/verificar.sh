@@ -1,12 +1,12 @@
 #!/bin/bash
 # Analise de qualidade e seguranca. Roda antes de cada commit (.githooks/pre-commit) e no GitHub.
 # Uso: bash scripts/verificar.sh [--completo] [--corrigir]
-#   --completo  inclui o CodeQL (cerca de 5 minutos; baixa 700 MB na primeira vez)
+#   --completo  inclui o CodeQL (baixa 700 MB na primeira vez) e, com um emulador ligado, os testes de integracao
 #   --corrigir  so arruma a formatacao do Java e sai
 # As ferramentas tem versao e SHA-256 fixos e ficam em ~/.cache/titoflix.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-COMPLETO=; CORRIGIR=
+COMPLETO=; CORRIGIR=; PULOU=
 for x in "$@"; do case "$x" in --completo) COMPLETO=1;; --corrigir) CORRIGIR=1;; *) echo "Opção desconhecida: $x"; exit 2;; esac; done
 CACHE="${TITOFLIX_CACHE:-$HOME/.cache/titoflix}"; mkdir -p "$CACHE" || exit 1
 ERROS=0; LOG="$(mktemp)"; trap 'rm -f "$LOG"' EXIT
@@ -116,10 +116,12 @@ if [ ! -f local.properties ] && [ -z "${ANDROID_HOME:-}" ]; then
   [ -d "$HOME/Library/Android/sdk" ] && export ANDROID_HOME="$HOME/Library/Android/sdk"
 fi
 read -ra G <<< "${TITOFLIX_GRADLE:-./gradlew}"
-passo "Arquitetura e segurança (testes)" "${G[@]}" --no-daemon testReleaseUnitTest
-passo "Compilação" "${G[@]}" --no-daemon -q assembleRelease
+passo "Testes unitários e arquitetura" "${G[@]}" --no-daemon testReleaseUnitTest
+passo "Compilação" "${G[@]}" --no-daemon -q assembleRelease compileDebugAndroidTestJavaWithJavac
 
 if [ -n "$COMPLETO" ]; then
+  if bash scripts/testar_emulador.sh --tem; then passo "Integração (emulador)" bash scripts/testar_emulador.sh
+  else PULOU=1; echo "Integração (emulador)             PULADA: nenhum emulador ligado"; fi
   baixar "$CACHE/codeql.tar.gz" $GH/github/codeql-action/releases/download/codeql-bundle-v2.27.7/codeql-bundle-$CQ.tar.gz $CQS
   abrir "$CACHE/codeql.tar.gz" "$CACHE/codeql" $CQS
   codeql() { # codeql linguagem pasta
@@ -145,4 +147,4 @@ fi
 echo
 if senha_fraca; then echo "Aviso: a senha em chave.properties é fraca. Troque com keytool -storepasswd e guarde nova cópia."; fi
 if [ $ERROS -gt 0 ]; then echo "$ERROS verificação(ões) falharam. Não faça o commit assim."; exit 1; fi
-echo "Tudo certo${COMPLETO:+ (com CodeQL)}."
+echo "Tudo certo${COMPLETO:+ (com CodeQL)}.${PULOU:+ Falta a integração: ligue um emulador e rode scripts/testar_emulador.sh}"

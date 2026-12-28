@@ -17,10 +17,9 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21" }
       - run: bash scripts/verificar.sh
-  telas:
+  integracao: # o app inteiro num Android TV de verdade, contra um provedor e um Jellyfin falsos
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    continue-on-error: true # informativo ate a primeira rodada verde; depois, tire esta linha
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -28,4 +27,20 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21" }
-      - run: ./gradlew --no-daemon testReleaseUnitTest -PtestesDeTela
+      - name: Liberar a virtualização
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Ligar o emulador
+        run: |
+          B="$ANDROID_HOME/cmdline-tools/latest/bin"
+          I="system-images;android-30;android-tv;x86"
+          (yes || true) | "$B/sdkmanager" --install emulator platform-tools "$I" > /dev/null
+          echo no | "$B/avdmanager" create avd -n tv -k "$I" -d tv_1080p
+          nohup "$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulador.log 2>&1 &
+          # shellcheck disable=SC2016
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - run: bash scripts/testar_emulador.sh
+      - if: failure()
+        run: tail -50 emulador.log
