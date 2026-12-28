@@ -190,7 +190,7 @@ final class Listas {
         XmlPullParser x = Xml.newPullParser(); x.setInput(in, null);
         SQLiteDatabase d = banco.getWritableDatabase(); d.beginTransactionNonExclusive();
         try {
-            d.execSQL("DELETE FROM programa WHERE epg NOT LIKE 'pi:%'");
+            d.execSQL("DELETE FROM programa WHERE epg NOT LIKE 'extra:%'");
             SQLiteStatement s = d.compileStatement("INSERT INTO programa VALUES(?,?,?,?,?)");
             for (int t = x.getEventType(); t != XmlPullParser.END_DOCUMENT; t = x.next()) {
                 if (t != XmlPullParser.START_TAG || !x.getName().equals("programme")) continue;

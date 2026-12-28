@@ -20,7 +20,7 @@ public class Principal extends Activity {
     FrameLayout raiz, faixaInfo; LinearLayout navegador; ListView listaCat, listaCan; TextView mensagem, guiaNome, guiaAtual, guiaDesc, guiaLista, vazio, relogio;
     TextView infoNome, infoAgora, infoDepois; ProgressBar infoBarra; ImageView infoLogo;
     List<Canal.Categoria> cats = new ArrayList<>(); List<Canal> canais = new ArrayList<>(), fila = new ArrayList<>();
-    String catAtual = Banco.TODOS; Canal tocando; int posFila; boolean cheia, segurou, baixando; String digitos = ""; int versao;
+    String catAtual = Banco.TODOS; Canal tocando, movendo; List<Canal> antesDeMover; boolean engolir; int posFila; boolean cheia, segurou, baixando; String digitos = ""; int versao;
     final Handler h = new Handler(Looper.getMainLooper());
     final Adaptador aCat = new Adaptador(true), aCan = new Adaptador(false);
     final Runnable esconderInfo = () -> faixaInfo.setVisibility(View.GONE), trocarCat = this::carregarCanais, mostrarGuia = this::guiaDoFoco, irNumero = this::irParaNumero;
@@ -119,7 +119,7 @@ public class Principal extends Activity {
         App.banco.execute(() -> {
             boolean presa = !lib && banco.bloqueada(c); List<Canal> l = presa ? new ArrayList<>() : banco.canais(c, busca, lib);
             h.post(() -> {
-                if (v != versao || isDestroyed()) return;
+                if (v != versao || isDestroyed() || movendo != null) return;
                 boolean mudou = l.size() != canais.size() || busca != null; canais = l; aCan.notifyDataSetChanged(); if (mudou) listaCan.setSelection(0);
                 vazio.setVisibility(l.isEmpty() ? View.VISIBLE : View.GONE);
                 vazio.setText(presa ? "Categoria bloqueada.\nAperte OK para digitar o PIN." : busca != null ? "Nenhum canal com \"" + busca + "\"." : c.equals(Banco.FAVORITOS) ? "Você ainda não tem favoritos.\nSegure OK em um canal para adicionar." : "Nenhum canal aqui.");
@@ -131,10 +131,11 @@ public class Principal extends Activity {
     void atualizar(boolean manual) {
         if (baixando) return;
         baixando = true; if (manual) Telas.avisar(this, "Atualizando canais e guia…");
-        final long agora = System.currentTimeMillis(); final boolean listas = manual || !cofre.p.contains("guia_conferidos") || agora - cofre.p.getLong("listas_em", 0) > 86400000L, guia = manual || listas || agora - cofre.p.getLong("guia_em", 0) > 6 * 3600000L; final Conta c = conta; final boolean extra = listas || agora - cofre.p.getLong("extra_em", 0) > 86400000L;
+        final long agora = System.currentTimeMillis(); final boolean listas = manual || !cofre.p.contains("guia_conferidos") || agora - cofre.p.getLong("listas_em", 0) > 86400000L, guia = manual || listas || agora - cofre.p.getLong("guia_em", 0) > 6 * 3600000L; final Conta c = conta; final boolean vencido = listas || agora - cofre.p.getLong("extra_em", 0) > 86400000L;
         App.rede.execute(() -> {
             String erro = null;
             try { if (listas) Listas.entrarEAtualizar(this, c, m -> { }); if (guia) Listas.atualizarGuia(this, c); } catch (java.io.IOException e) { erro = e.getMessage(); }
+            final boolean extra = vencido || banco.extraVazio(agora);
             if (extra) try { GuiaExtra.atualizar(this); } catch (java.io.IOException e) { if (manual && erro == null) erro = e.getMessage(); }
             final String f = erro;
             h.post(() -> { baixando = false; if (isDestroyed() || conta != c) return; if (f != null) Telas.avisar(this, f); else if (manual) { Telas.avisar(this, "Canais e guia atualizados. Filmes e séries continuam baixando."); Catalogo.atualizar(this, conta, true); } if (extra) carregarCategorias(false); else { aCan.notifyDataSetChanged(); guiaDoFoco(); } avisarVencimento(); });
@@ -148,6 +149,7 @@ public class Principal extends Activity {
     // ================= guia =================
     static String horario(long t) { return DateFormat.format("HH:mm", t).toString(); }
     void guiaDoFoco() {
+        if (movendo != null) { guiaNome.setText(movendo.nome); guiaAtual.setText("Movendo este canal"); guiaDesc.setVisibility(View.VISIBLE); guiaDesc.setText("▲ ▼  muda a posição\nOK  solta aqui\nVoltar  cancela"); guiaLista.setText(""); return; }
         int i = listaCan.getSelectedItemPosition(); Canal c = i >= 0 && i < canais.size() ? canais.get(i) : null;
         if (c == null) { guiaNome.setText(""); guiaAtual.setText(""); guiaDesc.setText(""); guiaLista.setText(""); return; }
         long agora = System.currentTimeMillis(); List<Canal.Programa> l = banco.programas(c.epg, agora, 8);
@@ -193,8 +195,30 @@ public class Principal extends Activity {
         App.banco.execute(() -> { banco.favoritar(c.id, f); h.post(() -> { if (catAtual.equals(Banco.FAVORITOS)) carregarCanais(); }); }); if (cheia) info();
     }
     void opcoesCanal(Canal c) {
-        if (catAtual.equals(Banco.FAVORITOS)) { new AlertDialog.Builder(this).setTitle(c.nome).setMessage("Remover este canal dos favoritos?").setPositiveButton("Remover", (d, w) -> favoritar(c)).setNegativeButton("Cancelar", null).setNeutralButton("Guia", (d, w) -> opcoesGuia(c)).show(); return; }
+        if (catAtual.equals(Banco.FAVORITOS)) { opcoesFavorito(c); return; }
         new AlertDialog.Builder(this).setTitle(c.nome).setItems(new String[] { c.favorito ? "Remover dos favoritos" : "Adicionar aos favoritos", "Ajustar horário do guia", c.oculto ? "Mostrar o guia deste canal" : "Ocultar o guia deste canal" }, (d, w) -> { if (w == 0) favoritar(c); else if (w == 1) escolherAjuste(c.nome, c.epg); else ocultarGuia(c); }).show();
+    }
+    // ---- ordem dos favoritos ----
+    void mover(Canal c) { antesDeMover = canais; canais = new ArrayList<>(canais); movendo = c; listaCan.requestFocus(); aCan.notifyDataSetChanged(); guiaDoFoco(); }
+    void deslocar(int passo) { int i = canais.indexOf(movendo), n = i + passo; if (i < 0 || n < 0 || n >= canais.size()) return; Collections.swap(canais, i, n); aCan.notifyDataSetChanged(); listaCan.setSelection(n); }
+    void soltarCanal(boolean vale) {
+        Canal c = movendo; List<Canal> antes = antesDeMover; movendo = null; antesDeMover = null; if (vale) ordenar(canais, antes); else { canais = antes; aCan.notifyDataSetChanged(); }
+        listaCan.setSelection(Math.max(0, canais.indexOf(c))); guiaDoFoco();
+    }
+    void ordenar(List<Canal> nova, List<Canal> antes) {
+        if (fila == antes) { fila = nova; int p = 0; for (int i = 0; i < nova.size(); i++) if (tocando != null && nova.get(i).id.equals(tocando.id)) p = i; posFila = p; }
+        canais = nova; aCan.notifyDataSetChanged(); List<String> ids = new ArrayList<>(); for (Canal c : nova) ids.add(c.id);
+        App.banco.execute(() -> { banco.ordenarFavoritos(ids); h.post(this::carregarCanais); });
+    }
+    void ordenarTudo() {
+        new AlertDialog.Builder(this).setTitle("Ordenar todos os favoritos").setItems(new String[] { "Por nome (A a Z)", "Pelo número do canal" }, (d, w) -> {
+            List<Canal> n = new ArrayList<>(canais); n.sort(w == 0 ? Comparator.comparing((Canal c) -> Banco.simples(c.nome)) : Comparator.comparingInt((Canal c) -> c.num)); ordenar(n, canais); listaCan.setSelection(0);
+        }).show();
+    }
+    void opcoesFavorito(Canal c) {
+        new AlertDialog.Builder(this).setTitle(c.nome).setItems(new String[] { "Mover na lista", "Mover para o topo", "Ordenar todos…", "Remover dos favoritos", "Guia…" }, (d, w) -> {
+            if (w == 0) mover(c); else if (w == 1) { List<Canal> n = new ArrayList<>(canais); if (n.remove(c)) n.add(0, c); ordenar(n, canais); listaCan.setSelection(0); } else if (w == 2) ordenarTudo(); else if (w == 3) favoritar(c); else opcoesGuia(c);
+        }).show();
     }
     void opcoesGuia(Canal c) { new AlertDialog.Builder(this).setTitle(c.nome).setItems(new String[] { "Ajustar horário do guia", c.oculto ? "Mostrar o guia deste canal" : "Ocultar o guia deste canal" }, (d, w) -> { if (w == 0) escolherAjuste(c.nome, c.epg); else ocultarGuia(c); }).show(); }
     void ocultarGuia(Canal c) {
@@ -295,6 +319,12 @@ public class Principal extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode(); boolean desce = e.getAction() == KeyEvent.ACTION_DOWN, primeira = desce && e.getRepeatCount() == 0;
         if (navegador == null) return super.dispatchKeyEvent(e);
+        if (movendo != null || engolir) { // modo mover: nada mais funciona ate soltar
+            if (movendo == null) { if (!desce) engolir = false; return true; }
+            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) { if (desce) deslocar(k == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1); return true; }
+            boolean ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER; if (primeira && (ok || k == KeyEvent.KEYCODE_BACK)) { engolir = true; soltarCanal(ok); return true; }
+            if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_MUTE) return true;
+        }
         if (k == KeyEvent.KEYCODE_PROG_GREEN) { if (primeira) { int i = listaCan.getSelectedItemPosition(); Canal c = cheia ? tocando : listaCan.hasFocus() && i >= 0 && i < canais.size() ? canais.get(i) : null; if (c != null) favoritar(c); } return true; }
         if (!cheia) {
             if (desce && k == KeyEvent.KEYCODE_DPAD_RIGHT && listaCat.hasFocus()) { if (!canais.isEmpty()) listaCan.requestFocus(); return true; }
@@ -326,7 +356,7 @@ public class Principal extends Activity {
         minuto.run(); atualizar(false);
     }
     @Override protected void onStop() {
-        boolean era = App.liberado; super.onStop(); if (raiz == null) return;
+        boolean era = App.liberado; super.onStop(); if (raiz == null) return; if (movendo != null) soltarCanal(false); engolir = false;
         h.removeCallbacks(minuto);
         // ao sair do app, fecha o canal e volta a pedir o PIN
         if (era && !App.liberado) { if (tocando != null && banco.bloqueada(tocando.categoria)) { tocando = null; if (cheia) telaCheia(false); } fila = new ArrayList<>(); carregarCanais(); }
@@ -348,7 +378,7 @@ public class Principal extends Activity {
             } else {
                 Canal c = canais.get(i); boolean at = tocando != null && tocando.id.equals(c.id);
                 ((TextView) r.getChildAt(0)).setText("" + c.num); Imagens.por((ImageView) r.getChildAt(1), c.icone, px(48)); LinearLayout t = (LinearLayout) r.getChildAt(2);
-                TextView n = (TextView) t.getChildAt(0), g = (TextView) t.getChildAt(1); n.setText(c.nome); n.setTextColor(at ? Telas.DESTAQUE : Telas.TEXTO);
+                TextView n = (TextView) t.getChildAt(0), g = (TextView) t.getChildAt(1); n.setText((c == movendo ? "↕  " : "") + c.nome); n.setTextColor(at ? Telas.DESTAQUE : Telas.TEXTO);
                 long agora = System.currentTimeMillis(); String s = ""; for (Canal.Programa p : banco.programas(c.epg, agora, 1)) if (p.inicio <= agora) s = p.titulo;
                 g.setText(s); g.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE); r.getChildAt(3).setVisibility(c.favorito ? View.VISIBLE : View.INVISIBLE);
                 Telas.pintar(r, sel && l.hasFocus(), at);

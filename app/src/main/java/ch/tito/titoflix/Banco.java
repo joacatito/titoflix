@@ -127,6 +127,17 @@ final class Banco extends SQLiteOpenHelper {
         else getWritableDatabase().execSQL("DELETE FROM favorito WHERE tipo=0 AND id=?", new Object[] { id });
     }
 
+    /** Nova ordem dos favoritos mostrados. Reaproveita os lugares deles, para nao mexer nos que estao escondidos pelo PIN. */
+    void ordenarFavoritos(List<String> ids) {
+        SQLiteDatabase d = getWritableDatabase(); d.beginTransactionNonExclusive();
+        try {
+            List<Long> q = new ArrayList<>(); for (String i : ids) try (Cursor c = d.rawQuery("SELECT quando FROM favorito WHERE tipo=0 AND id=?", new String[] { i })) { if (c.moveToFirst()) q.add(c.getLong(0)); }
+            if (q.size() != ids.size()) return; Collections.sort(q); long antes = Long.MIN_VALUE;
+            for (int i = 0; i < ids.size(); i++) { long v = Math.max(q.get(i), antes + 1); antes = v; d.execSQL("UPDATE favorito SET quando=? WHERE tipo=0 AND id=?", new Object[] { v, ids.get(i) }); }
+            d.setTransactionSuccessful();
+        } finally { d.endTransaction(); }
+    }
+
     Set<String> idsDoGuia() {
         Set<String> s = new HashSet<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT DISTINCT epg FROM canal WHERE epg<>''", null)) { while (c.moveToNext()) s.add(c.getString(0)); }
@@ -229,12 +240,16 @@ final class Banco extends SQLiteOpenHelper {
         return m;
     }
     // ---- guia extra e canais com guia oculto ----
-    /** Canais sem guia do provedor: nome normalizado -> ids. */
+    /** Canais sem guia do provedor, ou com um guia que ele repete em canais diferentes (HBO e HBO+): nome normalizado -> ids. */
     Map<String, List<String>> semGuia(long agora) {
-        Map<String, List<String>> m = new HashMap<>();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT id,nome FROM canal WHERE epg IS NULL OR epg NOT IN (SELECT DISTINCT epg FROM programa WHERE fim>?)", new String[] { "" + agora })) { while (c.moveToNext()) m.computeIfAbsent(Nome.chave(c.getString(1)), x -> new ArrayList<>()).add(c.getString(0)); }
+        Map<String, List<String>> m = new HashMap<>(); Set<String> tem = new HashSet<>(); Map<String, Set<String>> donos = new HashMap<>(); List<String[]> l = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT DISTINCT epg FROM programa WHERE fim>? AND epg NOT LIKE 'extra:%'", new String[] { "" + agora })) { while (c.moveToNext()) tem.add(c.getString(0)); }
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id,nome,epg FROM canal", null)) { while (c.moveToNext()) { String k = Nome.chave(c.getString(1)), e = c.getString(2); l.add(new String[] { c.getString(0), k, e }); if (e != null) donos.computeIfAbsent(e, x -> new HashSet<>()).add(k); } }
+        for (String[] x : l) if (x[2] == null || !tem.contains(x[2]) || donos.get(x[2]).size() > 1) m.computeIfAbsent(x[1], y -> new ArrayList<>()).add(x[0]);
         return m;
     }
+    /** Algum canal ligado ao guia extra ficou sem programacao? */
+    boolean extraVazio(long agora) { try (Cursor c = getReadableDatabase().rawQuery("SELECT 1 FROM extra WHERE epg<>'' AND epg NOT IN (SELECT epg FROM programa WHERE fim>?) LIMIT 1", new String[] { "" + agora })) { return c.moveToFirst(); } }
     void guardarExtra(Map<String, String> canais, List<GuiaExtra.Prog> progs) {
         SQLiteDatabase d = getWritableDatabase(); d.beginTransactionNonExclusive();
         try {

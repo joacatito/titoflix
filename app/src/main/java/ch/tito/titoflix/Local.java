@@ -24,7 +24,7 @@ final class Local {
     private static String aparelho(Cofre f) { String a = f.p.getString("aparelho", null); if (a == null) { a = UUID.randomUUID().toString(); f.p.edit().putString("aparelho", a).apply(); } return a; }
 
     // ================= rede =================
-    String autorizacao() { return "MediaBrowser Client=\"TitoFlix\", Device=\"" + Build.MODEL.replaceAll("[^A-Za-z0-9 ._-]", "") + "\", DeviceId=\"" + aparelho + "\", Version=\"0.8\"" + (token == null ? "" : ", Token=\"" + token + "\""); }
+    String autorizacao() { return "MediaBrowser Client=\"TitoFlix\", Device=\"" + Build.MODEL.replaceAll("[^A-Za-z0-9 ._-]", "") + "\", DeviceId=\"" + aparelho + "\", Version=\"0.9\"" + (token == null ? "" : ", Token=\"" + token + "\""); }
     private static String conferir(String s) throws IOException {
         s = s.trim().replaceFirst("/+$", ""); if (!s.matches("(?i)https?://.*")) s = "https://" + s;
         URL u; try { u = new URL(s); } catch (MalformedURLException e) { throw new Rede.Falha("Endereço inválido."); } if (u.getHost().isEmpty() || u.getUserInfo() != null) throw new Rede.Falha("Endereço inválido.");
