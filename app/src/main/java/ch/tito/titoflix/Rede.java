@@ -5,7 +5,7 @@ import java.net.*;
 
 /** HTTP para login, listas e guia. Exige https e certificado valido, inclusive nos redirecionamentos. */
 final class Rede {
-    static final String AGENTE = "TitoFlix/0.9";
+    static final String AGENTE = "TitoFlix/0.10";
     /** Mensagem segura para a tela: nunca contem o endereco completo. */
     static final class Falha extends IOException { Falha(String m) { super(m); } }
 

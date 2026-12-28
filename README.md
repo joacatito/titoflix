@@ -30,6 +30,10 @@ Para o TitoFlix Local, crie `casa.properties` na raiz com `servidor=https://ende
 
 A cada versão, aumente `versionCode` e `versionName` em `app/build.gradle`.
 
+## Verificações automáticas
+
+A cada push, o GitHub roda: **CodeQL** (falhas no código e nos workflows), **Bibliotecas** (envia a lista ao Dependabot, que avisa se alguma tiver falha conhecida) e **Compilar** (integridade do Gradle e testes de segurança). O CodeQL repete toda segunda-feira. Os resultados ficam na aba Security.
+
 ## Pastas
 
 - `app/`: código do app e testes

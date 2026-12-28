@@ -1,0 +1,15 @@
+# Atualizacoes semanais. Correcoes de seguranca chegam na hora, sem esperar.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 } # evita versao recem-publicada e comprometida
+    groups:
+      media3: { patterns: ["androidx.media3:*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }

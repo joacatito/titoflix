@@ -1,0 +1,8 @@
+name: TitoFlix
+queries:
+  - uses: security-extended
+query-filters:
+  # O usuario escolhe o servidor, entao nao ha certificado fixo para gravar no app.
+  # O https e sempre verificado; o Jellyfin de casa aceita so a raiz dele.
+  - exclude:
+      id: java/android/missing-certificate-pinning

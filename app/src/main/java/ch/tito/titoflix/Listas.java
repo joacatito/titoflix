@@ -100,7 +100,7 @@ final class Listas {
         }
     }
 
-    private static final Pattern ATRIBUTO = Pattern.compile("([a-zA-Z0-9-]+)=\"([^\"]*)\"");
+    private static final Pattern ATRIBUTO = Pattern.compile("(?<![a-zA-Z0-9-])([a-zA-Z0-9-]{1,40})=\"([^\"]*)\"");
     private static final Pattern ARQUIVO = Pattern.compile("/(movie|series)/|\\.(mp4|mkv|avi|mov)(\\?|$)");
     /** Devolve o endereco do guia, se a lista informar. */
     static String m3u(BufferedReader in, List<Canal.Categoria> cats, List<Canal> canais) throws IOException {
@@ -120,7 +120,7 @@ final class Listas {
             } else if (l.startsWith("#")) { continue;
             } else if (n != null) {
                 if (!valida) break;
-                if (l.contains("://") && !ARQUIVO.matcher(l).find()) {
+                if (l.regionMatches(true, 0, "http://", 0, 7) || l.regionMatches(true, 0, "https://", 0, 8)) if (!ARQUIVO.matcher(l).find()) {
                     String g = grupo == null || grupo.isEmpty() ? "Outros" : grupo; String id = ids.get(g);
                     if (id == null) { Canal.Categoria k = new Canal.Categoria(); k.id = "g:" + g; k.nome = g; cats.add(k); ids.put(g, id = k.id); }
                     // o identificador vem do nome, para o favorito sobreviver a troca de link

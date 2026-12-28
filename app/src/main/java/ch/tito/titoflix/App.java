@@ -7,6 +7,7 @@ import android.os.*;
 import java.io.File;
 import java.util.concurrent.*;
 
+@androidx.media3.common.util.UnstableApi
 public class App extends Application implements Application.ActivityLifecycleCallbacks {
     static final Handler tela = new Handler(Looper.getMainLooper());
     /** Filas separadas: banco (ordem garantida), listas e guia, catalogo (demorado) e consultas avulsas. */
@@ -16,6 +17,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
     private int visiveis;
     @Override public void onCreate() {
         super.onCreate(); registerActivityLifecycleCallbacks(this);
+        androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF); // enderecos de video levam o login: nada no log
         // o cache em disco e so para as capas: video nunca pode passar por ele
         try { new java.net.URL("https://localhost/").openConnection().setDefaultUseCaches(false); } catch (java.io.IOException e) { }
         try { HttpResponseCache.install(new File(getCacheDir(), "http"), 40L << 20); } catch (java.io.IOException e) { }

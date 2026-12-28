@@ -10,7 +10,7 @@ import org.json.*;
 
 /** Legendas do OpenSubtitles.com, direto da TV. A chave fica cifrada no Cofre e so vai para api.opensubtitles.com. */
 final class Legendas {
-    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.9";
+    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.10";
     private static final String[][] IDIOMAS = { { "pt-br", "Português (Brasil)" }, { "pt-pt", "Português (Portugal)" }, { "en", "Inglês" } };
     static final class Recusada extends IOException { Recusada() { super("O OpenSubtitles recusou a chave. Confira em Configurações > Chave de legendas."); } }
     static final class Leg { long id; String rotulo; int idioma, usos; boolean auto; }

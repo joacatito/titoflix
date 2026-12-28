@@ -24,7 +24,7 @@ final class Local {
     private static String aparelho(Cofre f) { String a = f.p.getString("aparelho", null); if (a == null) { a = UUID.randomUUID().toString(); f.p.edit().putString("aparelho", a).apply(); } return a; }
 
     // ================= rede =================
-    String autorizacao() { return "MediaBrowser Client=\"TitoFlix\", Device=\"" + Build.MODEL.replaceAll("[^A-Za-z0-9 ._-]", "") + "\", DeviceId=\"" + aparelho + "\", Version=\"0.9\"" + (token == null ? "" : ", Token=\"" + token + "\""); }
+    String autorizacao() { return "MediaBrowser Client=\"TitoFlix\", Device=\"" + Build.MODEL.replaceAll("[^A-Za-z0-9 ._-]", "") + "\", DeviceId=\"" + aparelho + "\", Version=\"0.10\"" + (token == null ? "" : ", Token=\"" + token + "\""); }
     private static String conferir(String s) throws IOException {
         s = s.trim().replaceFirst("/+$", ""); if (!s.matches("(?i)https?://.*")) s = "https://" + s;
         URL u; try { u = new URL(s); } catch (MalformedURLException e) { throw new Rede.Falha("Endereço inválido."); } if (u.getHost().isEmpty() || u.getUserInfo() != null) throw new Rede.Falha("Endereço inválido.");
@@ -137,13 +137,13 @@ final class Local {
                 long p = ms(u, "PlaybackPositionTicks"), q = u == null ? 0 : data(u.optString("LastPlayedDate")); vistos.put(e.id, p > 0 ? new long[] { p, e.duracao, q } : u != null && u.optBoolean("Played") ? new long[] { 1, 1, q } : null);
             }
             l.sort((x, y) -> x.temporada != y.temporada ? Integer.compare(x.temporada == 0 ? 9999 : x.temporada, y.temporada == 0 ? 9999 : y.temporada) : Integer.compare(x.numero, y.numero)); b.vistosLocal(serie, ids, vistos); return l;
-        } catch (JSONException e) { throw new Rede.Falha("Não entendi a lista de episódios do Jellyfin."); }
+        } catch (JSONException | RuntimeException e) { throw new Rede.Falha("Não entendi a lista de episódios do Jellyfin."); }
     }
     Catalogo.Ficha ficha(Banco b, long id) throws IOException {
         try {
             JSONObject o = new JSONObject(pedir("GET", "/Items/" + b.guid(id) + "?userId=" + usuario, null)); Catalogo.Ficha f = new Catalogo.Ficha(); f.duracao = ms(o, "RunTimeTicks"); JSONArray g = o.optJSONArray("People"); StringBuilder s = new StringBuilder(); int n = 0;
             for (int i = 0; g != null && i < g.length() && n < 6; i++) if ("Actor".equals(g.getJSONObject(i).optString("Type"))) { s.append(n++ > 0 ? ", " : "").append(g.getJSONObject(i).optString("Name")); } f.elenco = s.toString(); return f;
-        } catch (JSONException e) { throw new Rede.Falha("Não entendi a resposta do Jellyfin."); }
+        } catch (JSONException | RuntimeException e) { throw new Rede.Falha("Não entendi a resposta do Jellyfin."); }
     }
 
     // ================= tocar =================
@@ -158,7 +158,7 @@ final class Local {
                 else if (t.equals("Subtitle") && x.optBoolean("IsTextSubtitleStream")) { Legenda l = new Legenda(); l.indice = x.getInt("Index"); l.idioma = txt(x, "Language"); l.nome = txt(x, "Title"); l.fora = x.optBoolean("IsExternal"); f.legendas.add(l); }
             }
             return f;
-        } catch (JSONException e) { throw new Rede.Falha("Não entendi a resposta do Jellyfin."); }
+        } catch (JSONException | RuntimeException e) { throw new Rede.Falha("Não entendi a resposta do Jellyfin."); }
     }
     /** O arquivo como ele e: o Pi so entrega, nao converte. */
     String direto(Fonte f) { return base + "/Videos/" + f.guid + "/stream?static=true&mediaSourceId=" + f.midia + "&playSessionId=" + f.sessao; }

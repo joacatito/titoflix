@@ -32,7 +32,7 @@ final class Tocador implements Player.Listener {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(Rede.AGENTE).setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10000).setReadTimeoutMs(autorizacao == null ? 12000 : 30000);
         if (autorizacao != null) http.setAllowCrossProtocolRedirects(false).setDefaultRequestProperties(Collections.singletonMap("Authorization", autorizacao));
         ExoPlayer p = new ExoPlayer.Builder(c, new DefaultRenderersFactory(c).setEnableDecoderFallback(true))
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(c, http))
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(http) // so http(s): uma lista maliciosa nao abre file:// nem content://
                 // as tentativas sao nossas: sem isto cada falha viraria varios pedidos ao provedor
                 .setLoadErrorHandlingPolicy(new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(1)))
             .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(filme ? 25000 : 12000, filme ? 50000 : 30000, 1200, 2500).setTargetBufferBytes(24 << 20).setPrioritizeTimeOverSizeThresholds(false).build())

@@ -5,7 +5,7 @@ import java.util.regex.*;
 
 /** Legenda SRT em memoria. O atraso muda na hora, sem recarregar o video. */
 final class Srt {
-    private static final Pattern TEMPO = Pattern.compile("(?:(\\d+):)?(\\d{1,2}):(\\d{1,2})[,.](\\d{1,3})\\s*-->\\s*(?:(\\d+):)?(\\d{1,2}):(\\d{1,2})[,.](\\d{1,3})");
+    private static final Pattern TEMPO = Pattern.compile("(?:(\\d{1,3}):)?(\\d{1,2}):(\\d{1,2})[,.](\\d{1,3})\\s*-->\\s*(?:(\\d{1,3}):)?(\\d{1,2}):(\\d{1,2})[,.](\\d{1,3})");
     final long[] ini, fim; final String[] texto;
     private Srt(int n) { ini = new long[n]; fim = new long[n]; texto = new String[n]; }
 
@@ -16,7 +16,7 @@ final class Srt {
             StringBuilder t = new StringBuilder(); int j = i + 1;
             for (; j < v.length && !v[j].trim().isEmpty() && !TEMPO.matcher(v[j]).find(); j++) t.append(t.length() > 0 ? "\n" : "").append(v[j].trim());
             boolean colado = j < v.length && !v[j].trim().isEmpty(); String x = t.toString(); if (colado) x = x.replaceFirst("\n\\d+$", ""); // sem linha vazia entre blocos
-            x = x.replaceAll("(?i)</?(b|i|u|font|c)[^>]*>|\\{\\\\[^}]*\\}", "").trim(); long a = ms(m, 1), b = ms(m, 5);
+            x = x.replaceAll("(?i)</?(b|i|u|font|c)[^<>]{0,200}>|\\{\\\\[^{}]{0,200}\\}", "").trim(); long a = ms(m, 1), b = ms(m, 5);
             if (!x.isEmpty() && b > a) l.add(new Object[] { a, b, x });
             i = j - 1;
         }
