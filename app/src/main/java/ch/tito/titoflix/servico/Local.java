@@ -69,7 +69,7 @@ public final class Local {
                 + Build.MODEL.replaceAll("[^A-Za-z0-9 ._-]", "")
                 + "\", DeviceId=\""
                 + aparelho
-                + "\", Version=\"0.13\""
+                + "\", Version=\"0.14\""
                 + (token == null ? "" : ", Token=\"" + token + "\"");
     }
 

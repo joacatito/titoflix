@@ -17,7 +17,7 @@ import java.util.regex.*;
  * api.opensubtitles.com.
  */
 public final class Legendas {
-    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.13";
+    static final String API = "https://api.opensubtitles.com/api/v1", AGENTE = "TitoFlix v0.14";
     private static final String[][] IDIOMAS = {
         {"pt-br", "Português (Brasil)"}, {"pt-pt", "Português (Portugal)"}, {"en", "Inglês"}
     };

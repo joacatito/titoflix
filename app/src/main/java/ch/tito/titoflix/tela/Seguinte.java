@@ -60,7 +60,7 @@ final class Seguinte {
             s = Titulo.paraOProximo(e.p.getCurrentPosition(), e.p.getDuration());
         resta = s;
         if (!barra) escolhido = false;
-        String t = "Próximo episódio" + (naHora() ? "  ·  " + s : "  ▶");
+        String t = "Próximo episódio" + (naHora() ? "  ·  " + Titulo.tempo(s * 1000L) : "  ▶");
         por(naBarra, tem && barra, t, escolhido || naHora());
         por(solto, !barra && naHora(), t, true);
     }

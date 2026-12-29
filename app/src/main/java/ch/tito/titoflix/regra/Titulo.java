@@ -43,12 +43,12 @@ public final class Titulo {
     }
 
     /**
-     * Segundos que faltam, se ja e hora de oferecer o proximo episodio; senao, 0. Sao os ultimos 40
-     * s, ou o quarto final dos videos muito curtos.
+     * Segundos que faltam, se ja e hora de oferecer o proximo episodio; senao, 0. Sao os ultimos 90
+     * s, ou o quarto final dos videos curtos.
      */
     public static int paraOProximo(long pos, long dur) {
         long resta = dur - pos;
-        return dur <= 0 || resta <= 0 || resta > Math.min(40000, dur / 4)
+        return dur <= 0 || resta <= 0 || resta > Math.min(90000, dur / 4)
                 ? 0
                 : (int) ((resta + 999) / 1000);
     }

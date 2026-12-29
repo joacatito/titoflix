@@ -17,8 +17,10 @@ public class TituloTeste {
     public void horaDeOferecerOProximo() {
         long ep = 45 * 60000;
         assertEquals(0, Titulo.paraOProximo(0, ep));
-        assertEquals(0, Titulo.paraOProximo(ep - 40001, ep));
-        assertEquals(40, Titulo.paraOProximo(ep - 40000, ep));
+        assertEquals(0, Titulo.paraOProximo(ep - 90001, ep));
+        assertEquals(90, Titulo.paraOProximo(ep - 90000, ep));
+        assertEquals("5 min: 75 s", 0, Titulo.paraOProximo(300000 - 75001, 300000));
+        assertEquals(75, Titulo.paraOProximo(300000 - 75000, 300000));
         assertEquals(1, Titulo.paraOProximo(ep - 1, ep));
         assertEquals("acabou", 0, Titulo.paraOProximo(ep, ep));
         assertEquals("video de 1 min: so os 15 s finais", 0, Titulo.paraOProximo(44000, 60000));

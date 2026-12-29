@@ -48,7 +48,7 @@ A resposta volta com `Handler.post`, e a tela confere `isDestroyed()` antes de m
 
 **Catálogo.** `Catalogo` compara o `resumo()` de cada título com o gravado e escreve só a diferença (`Banco.GravadorCatalogo`).
 
-**Vídeo.** Um só por vez, porque a conta do provedor permite uma tela: o anterior fecha antes de o próximo abrir. O ao vivo usa `Tocador`; filmes e episódios, `Exibir`. `Seguinte` cuida da passagem de episódio: botão da barra, contador dos 40 segundos finais (`Titulo.paraOProximo`) e espera depois do fim. Ao trocar, o player para antes, para a posição do vídeo antigo não virar andamento do novo.
+**Vídeo.** Um só por vez, porque a conta do provedor permite uma tela: o anterior fecha antes de o próximo abrir. O ao vivo usa `Tocador`; filmes e episódios, `Exibir`. `Seguinte` cuida da passagem de episódio: botão da barra, contador dos 90 segundos finais (`Titulo.paraOProximo`) e espera depois do fim. Ao trocar, o player para antes, para a posição do vídeo antigo não virar andamento do novo.
 
 **TitoFlix Local.** O Jellyfin é o dono do andamento, dos favoritos e dos vistos. O banco guarda uma cópia para a tela abrir na hora. A conversão pede HLS com segmentos TS: com fMP4 o ExoPlayer falha.
 
@@ -104,7 +104,7 @@ Mudou uma tabela? Aumente a versão e escreva o passo em `onUpgrade`. Nunca recr
 | `CofreTeste` | cifra no Keystore real, dado adulterado, trava do PIN |
 | `BancoTeste` | atualização de versões antigas, favoritos, bloqueio, andamento, guia, legendas |
 | `ProvedorTeste` | login, canais, guia, catálogo e episódios, com o servidor certo, torto e fora do ar |
-| `JellyfinTeste` | pareamento, acervo, andamento, avisos ao servidor, desconexão |
+| `JellyfinTeste` | pareamento, acervo, andamento, avisos ao servidor, desconexão, contra o `JellyfinFalso` |
 | `TelaTeste` | uso pelo controle: entrar, tocar, trocar de canal, PIN, retomar, próximo episódio, legenda |
 
 `Cenario` monta o ponto de partida: app zerado e um provedor falso em `127.0.0.1`. O app de teste se chama `ch.tito.titoflix.teste` e fica ao lado do verdadeiro, sem tocar nos dados dele. `scripts/testar_emulador.sh` só aceita emulador e, no fim, procura o login falso no logcat.

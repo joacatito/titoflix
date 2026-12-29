@@ -1,5 +1,7 @@
 package ch.tito.titoflix.servico;
 
+import static ch.tito.titoflix.dados.JellyfinFalso.*;
+
 import static org.junit.Assert.*;
 
 import ch.tito.titoflix.dados.*;
@@ -13,108 +15,24 @@ import java.util.concurrent.atomic.*;
 
 /** TitoFlix Local contra um Jellyfin falso, do pareamento ao aviso de posicao. */
 public class JellyfinTeste extends Cenario {
-    static final String FILME = "aaaaaaaaaaaaaaaa0000000000000001",
-            SERIE = "bbbbbbbbbbbbbbbb0000000000000001",
-            EP1 = "cccccccccccccccc0000000000000001",
-            EP2 = "dddddddddddddddd0000000000000001",
-            TOKEN = "token-de-teste";
+    JellyfinFalso f;
     Servidor j;
-    volatile boolean aprovado, foraDoAr, expulso, quickConnectDesligado;
 
     @Before
     public void ligar() throws Exception {
-        j = new Servidor(this::jellyfin);
+        f = new JellyfinFalso();
+        j = f.j;
     }
 
     @After
     public void desligar() {
-        j.fechar();
-    }
-
-    Servidor.Resposta jellyfin(Servidor.Pedido p) {
-        String u = p.caminho;
-        if (foraDoAr) return new Servidor.Resposta(502, "");
-        if (u.startsWith("/QuickConnect/Initiate"))
-            return quickConnectDesligado
-                    ? new Servidor.Resposta(401, "")
-                    : ok("{'Secret':'seg redo','Code':'123456'}");
-        if (u.startsWith("/QuickConnect/Connect")) return ok("{'Authenticated':" + aprovado + "}");
-        if (u.startsWith("/Users/AuthenticateWithQuickConnect"))
-            return p.corpo.contains("seg redo")
-                    ? ok("{'AccessToken':'" + TOKEN + "','User':{'Id':'u1','Name':'Tito'}}")
-                    : new Servidor.Resposta(401, "");
-        if (expulso
-                || !p.cabecalhos
-                        .getOrDefault("authorization", "")
-                        .contains("Token=\"" + TOKEN + "\"")) return new Servidor.Resposta(401, "");
-        if (!p.metodo.equals("GET")) return new Servidor.Resposta(204, "");
-        if (u.startsWith("/UserViews"))
-            return ok(
-                    "{'Items':[{'Id':'v1','Name':'Tudo','CollectionType':'movies'},{'Id':'v2','Name':'Música','CollectionType':'music'}]}");
-        if (u.startsWith("/Items?"))
-            return ok(
-                    "{'Items':[{'Id':'"
-                            + FILME
-                            + "','Type':'Movie','Name':'Farol"
-                            + " Antigo','ProductionYear':1999,'CommunityRating':7.4,'Genres':['Drama'],'ProviderIds':{'Tmdb':'42'},'UserData':{'IsFavorite':true}},"
-                            + "{'Id':'"
-                            + SERIE
-                            + "','Type':'Series','Name':'Vila Clara','Overview':null}]}");
-        if (u.startsWith("/UserItems/Resume"))
-            return ok(
-                    "{'Items':[{'Id':'"
-                            + EP1
-                            + "','Type':'Episode','SeriesId':'"
-                            + SERIE
-                            + "','ParentIndexNumber':1,'IndexNumber':1,'Name':'Um','RunTimeTicks':12000000000,'UserData':{'PlaybackPositionTicks':3000000000,'LastPlayedDate':'2026-12-01T10:00:00Z'}}]}");
-        if (u.startsWith("/Shows/NextUp")) return ok("{'Items':[]}");
-        if (u.startsWith("/Shows/" + SERIE))
-            return ok(
-                    "{'Items':[{'Id':'"
-                            + EP2
-                            + "','Name':'Dois','ParentIndexNumber':1,'IndexNumber':2,'UserData':{'Played':true}},{'Id':'"
-                            + EP1
-                            + "','Name':'Um','ParentIndexNumber':1,'IndexNumber':1,'RunTimeTicks':12000000000,'UserData':{'PlaybackPositionTicks':3000000000}}]}");
-        if (u.startsWith("/Items/" + FILME + "/PlaybackInfo"))
-            return ok(
-                    "{'PlaySessionId':'ps1','MediaSources':[{'Id':'m1','RunTimeTicks':12000000000,'MediaStreams':[{'Type':'Video','Codec':'h264'},{'Type':'Audio','Codec':'dts'},{'Type':'Subtitle','IsTextSubtitleStream':true,'Index':3,'Language':'por','IsExternal':true},{'Type':'Subtitle','IsTextSubtitleStream':false,'Index':4}]}]}");
-        return new Servidor.Resposta(404, "");
-    }
-
-    static Servidor.Resposta ok(String s) {
-        return new Servidor.Resposta(200, s.replace('\'', '"'));
+        f.fechar();
     }
 
     /** Pareia e espera a primeira leitura do acervo. */
     void parear() throws Exception {
-        AtomicReference<String> fim = new AtomicReference<>();
-        Local.parear(c, j.base(), pareamento(fim, new AtomicReference<>()));
-        aprovado = true;
-        ate("parear", () -> fim.get() != null);
-        assertEquals("pronto", fim.get());
-        esperarFilas();
+        f.parear(c);
         assertNull(Local.erro);
-    }
-
-    static Local.Pareamento pareamento(
-            AtomicReference<String> fim, AtomicReference<String> codigo) {
-        return new Local.Pareamento() {
-            public boolean cancelado() {
-                return false;
-            }
-
-            public void codigo(String x) {
-                codigo.set(x);
-            }
-
-            public void pronto() {
-                fim.set("pronto");
-            }
-
-            public void falhou(String m) {
-                fim.set(m);
-            }
-        };
     }
 
     @Test
@@ -124,7 +42,7 @@ public class JellyfinTeste extends Cenario {
         ate("perguntar 2 vezes", () -> j.quantos("GET", "/QuickConnect/Connect") >= 2);
         assertEquals("123456", codigo.get());
         assertFalse(Local.ligado(new Cofre(c)));
-        aprovado = true;
+        this.f.aprovado = true;
         ate("parear", () -> fim.get() != null);
         assertEquals("pronto", fim.get());
         assertFalse("o acesso fica cifrado", new Cofre(c).p.getAll().toString().contains(TOKEN));
@@ -133,7 +51,7 @@ public class JellyfinTeste extends Cenario {
 
     @Test
     public void explicaQuandoNaoDaParaParear() throws Exception {
-        quickConnectDesligado = true;
+        this.f.quickConnectDesligado = true;
         AtomicReference<String> fim = new AtomicReference<>();
         Local.parear(c, j.base(), pareamento(fim, new AtomicReference<>()));
         ate("falhar", () -> fim.get() != null);
@@ -212,13 +130,13 @@ public class JellyfinTeste extends Cenario {
     @Test
     public void servidorForaDoArMantemACopia() throws Exception {
         parear();
-        foraDoAr = true;
+        this.f.foraDoAr = true;
         Local.atualizar(c, true);
         esperarFilas();
         assertTrue(Local.erro, Local.erro.contains("fora do ar"));
         assertEquals(2, b.ids(3, Banco.TODOS, null, true, 0).length);
-        foraDoAr = false;
-        expulso = true;
+        this.f.foraDoAr = false;
+        this.f.expulso = true;
         Local.atualizar(c, true);
         esperarFilas();
         assertTrue(Local.erro, Local.erro.contains("Conecte de novo"));

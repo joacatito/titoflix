@@ -41,6 +41,7 @@ O Claude não faz push: quem publica é o Joaquim.
 - `catch` vazio só com o motivo ao lado.
 - Função nova ou mudada leva teste no mesmo commit: conta pura em `app/src/test`; banco, rede ou tela em `app/src/androidTest`, a partir de `Cenario`.
 - Consertou um defeito: escreva antes o teste que falha por causa dele.
+- Teste novo só vale depois de falhar uma vez: numa cópia do projeto, estrague o código que ele protege e veja se ele acusa.
 - Teste que falha às vezes é defeito: ache a causa. Não use pausa fixa; espere a condição com `ate(...)`.
 - Teste só usa dados inventados e servidor em `127.0.0.1`. Nunca a TV, a conta ou o Jellyfin de verdade.
 - Mensagem para a pessoa diz o que houve e o que fazer, sem termo técnico.

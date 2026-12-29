@@ -30,8 +30,11 @@ public class TelaTeste extends Cenario {
         I.setInTouchMode(false);
     }
 
+    JellyfinFalso jellyfin;
+
     @After
     public void fecharTelas() throws Exception {
+        if (jellyfin != null) jellyfin.fechar();
         for (Stage e : new Stage[] {Stage.RESUMED, Stage.PAUSED, Stage.STOPPED})
             na(() -> {
                 for (Activity a :
@@ -357,6 +360,20 @@ public class TelaTeste extends Cenario {
     }
 
     @Test
+    public void contadorIgnoradoEmendaDireto() throws Exception {
+        Exibir e = episodio(50000L);
+        boolean[] esperou = {false};
+        ver(
+                "emendar",
+                () -> {
+                    esperou[0] |= e.mensagem.getText().toString().startsWith("A seguir");
+                    return e.r.episodio == 512 && e.p.isPlaying();
+                });
+        assertFalse("sem a espera de 10 s", esperou[0]);
+        ate("contar como visto", () -> b.vistos(2, 50).containsKey(511L));
+    }
+
+    @Test
     public void contadorDispensadoDeixaVerOFinal() throws Exception {
         Exibir e = episodio(46000L);
         ver("contador", () -> e.seguinte.naHora());
@@ -386,6 +403,63 @@ public class TelaTeste extends Cenario {
         assertFalse(
                 "largou no comeco: nao conta como visto",
                 b.vistos(2, 50).getOrDefault(511L, new long[] {0, 60000})[0] > 50000);
+    }
+
+    /**
+     * Defeito ate a 0.12: enquanto o Jellyfin nao respondia, o episodio antigo seguia tocando e a
+     * posicao dele era gravada no novo.
+     */
+    @Test
+    public void trocaNoLocalNaoHerdaAPosicao() throws Exception {
+        entrar();
+        jellyfin = new JellyfinFalso();
+        jellyfin.parear(c);
+        long serie = b.continuar(10, true).get(0).item;
+        List<Titulo.Episodio> l = Local.de(new Cofre(c)).episodios(b, serie);
+        long um = l.get(0).id, dois = l.get(1).id;
+        Exibir e =
+                abrir(
+                        Exibir.class,
+                        "tipo",
+                        4,
+                        "item",
+                        serie,
+                        "ep",
+                        um,
+                        "t",
+                        1,
+                        "n",
+                        1,
+                        "pos",
+                        20000L);
+        ver(
+                "tocar",
+                () ->
+                        e.p != null
+                                && e.p.isPlaying()
+                                && e.p.getCurrentPosition() > 20000
+                                && e.proximo() != null);
+        jellyfin.porta = new java.util.concurrent.CountDownLatch(1);
+        tecla(KEYCODE_MEDIA_NEXT);
+        ver("trocar", () -> e.r.episodio == dois);
+        ate(
+                "perguntar pelo novo",
+                () ->
+                        jellyfin.j.pedidos.stream()
+                                .anyMatch(
+                                        p -> p.caminho.startsWith("/Items/" + JellyfinFalso.EP2)));
+        na(() -> {
+            e.guardar(); // o que o relogio faz a cada 10 s
+            return null;
+        });
+        App.banco.submit(() -> {}).get();
+        Titulo.Retomada r = b.retomada(4, serie);
+        assertEquals("o novo ainda nao comecou", um, r.episodio);
+        assertTrue("o antigo fica onde estava", r.pos >= 20000);
+        jellyfin.porta.countDown();
+        ver(
+                "tocar o novo desde o inicio",
+                () -> e.p.isPlaying() && e.p.getCurrentPosition() < 15000);
     }
 
     @Test
