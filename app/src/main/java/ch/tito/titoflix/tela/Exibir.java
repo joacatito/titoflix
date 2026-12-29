@@ -61,8 +61,9 @@ public class Exibir extends Activity implements Player.Listener {
     Local servidor;
     Local.Fonte fonte;
     boolean convertendo, comecou;
-    boolean segurou, pausado, contando, apresentado;
-    int falhas, passo, faltam;
+    boolean segurou, pausado, apresentado;
+    int falhas;
+    Seguinte seguinte;
     long alvo = -1;
     final Handler h = new Handler(Looper.getMainLooper());
     final Runnable legendar =
@@ -83,16 +84,17 @@ public class Exibir extends Activity implements Player.Listener {
                     () -> {
                         osd.setVisibility(View.GONE);
                         posFala();
+                        seguinte.atualizar();
                     },
             pular = this::pularAgora,
-            repetir = this::carregar,
-            contagem = this::contar;
+            repetir = this::carregar;
     final Runnable relogio =
             new Runnable() {
                 int n;
 
                 public void run() {
                     if (osd.getVisibility() == View.VISIBLE) desenhar();
+                    seguinte.atualizar();
                     if (++n % 20 == 0 && p != null && p.isPlaying()) guardar();
                     h.postDelayed(this, 500);
                 }
@@ -164,11 +166,22 @@ public class Exibir extends Activity implements Player.Listener {
         f.addView(tempo);
         l.addView(f);
         dica = Telas.texto(this, 12, Telas.FRACO);
-        dica.setText("OK pausa   ◀ ▶ avança   ▼ áudio, legenda e imagem");
-        l.addView(dica);
+        dica.setText(
+                "OK pausa   ◀ ▶ avança   ▼ áudio, legenda e imagem"
+                        + (serie() ? "   ▲ próximo episódio" : ""));
+        seguinte = new Seguinte(this);
+        LinearLayout pe = new LinearLayout(this);
+        pe.setGravity(Gravity.CENTER_VERTICAL);
+        pe.addView(dica, new LinearLayout.LayoutParams(0, -2, 1));
+        pe.addView(seguinte.naBarra);
+        l.addView(pe);
         osd.addView(l);
         osd.setVisibility(View.GONE);
         raiz.addView(osd, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        FrameLayout.LayoutParams c =
+                new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        c.setMargins(0, 0, px(40), px(110)); // acima de duas linhas de legenda
+        raiz.addView(seguinte.solto, c);
         mensagem = Telas.texto(this, 20, Telas.TEXTO);
         mensagem.setSingleLine(false);
         mensagem.setGravity(Gravity.CENTER);
@@ -627,18 +640,18 @@ public class Exibir extends Activity implements Player.Listener {
     public void onPlaybackStateChanged(int s) {
         if (s == Player.STATE_READY) {
             falhas = 0;
-            if (!contando && !sincronizando) dizer("");
+            if (!seguinte.contando && !sincronizando) dizer("");
             if (!apresentado) {
                 apresentado = true;
                 mostrar(3500);
             }
             r.dur = Math.max(0, p.getDuration());
-            if (local() && !comecou && !contando) {
+            if (local() && !comecou && !seguinte.contando) {
                 comecou = true;
                 Local.relatar(this, fonte, "", p.getCurrentPosition(), false, convertendo);
             }
         } else if (s == Player.STATE_BUFFERING) {
-            if (!contando && !sincronizando) dizer("Carregando…");
+            if (!seguinte.contando && !sincronizando) dizer("Carregando…");
         } else if (s == Player.STATE_ENDED) terminar();
     }
 
@@ -675,44 +688,27 @@ public class Exibir extends Activity implements Player.Listener {
             finish();
             return;
         }
-        contando = true;
-        faltam = 10;
-        esconder.run();
         srt = null;
         if (sincronizando) fimSinc();
-        contar();
+        seguinte.acabou();
+        esconder.run();
     }
 
-    void contar() {
-        Titulo.Episodio n = proximo();
-        if (n == null) {
-            finish();
-            return;
-        }
-        if (faltam <= 0) {
-            avancar(n);
-            return;
-        }
-        dizer(
-                "A seguir: T"
-                        + n.temporada
-                        + " E"
-                        + n.numero
-                        + "  "
-                        + n.nome
-                        + "\nComeça em "
-                        + faltam
-                        + " s\n\nOK assiste agora   ·   Voltar sai");
-        faltam--;
-        h.postDelayed(contagem, 1000);
+    /** Pulou o final: conta como visto ate o fim. */
+    void concluir() {
+        r.dur = Math.max(r.dur, p.getDuration());
+        r.pos = r.dur;
+        gravar(r.dur);
     }
 
     void avancar(Titulo.Episodio n) {
         parou();
         fonte = null;
         convertendo = false;
-        contando = false;
-        h.removeCallbacks(contagem);
+        seguinte.zerar();
+        h.removeCallbacks(pular);
+        p.stop(); // o que sobra do anterior nao pode virar andamento do novo
+        p.clearMediaItems();
         r.episodio = n.id;
         r.temporada = n.temporada;
         r.numero = n.numero;
@@ -731,6 +727,7 @@ public class Exibir extends Activity implements Player.Listener {
         osd.setVisibility(View.VISIBLE);
         posFala();
         desenhar();
+        seguinte.atualizar();
         h.removeCallbacks(esconder);
         if (ms > 0) h.postDelayed(esconder, ms);
     }
@@ -768,6 +765,7 @@ public class Exibir extends Activity implements Player.Listener {
         pausado = p.getPlayWhenReady();
         p.setPlayWhenReady(!pausado);
         mostrar(pausado ? 0 : 2500);
+        seguinte.atualizar();
         if (pausado) guardar();
     }
 
@@ -787,9 +785,7 @@ public class Exibir extends Activity implements Player.Listener {
                                 alvo = 0;
                                 pularAgora();
                             } else if (w == 4) {
-                                guardar();
-                                Titulo.Episodio x = proximo();
-                                if (x != null) avancar(x);
+                                seguinte.ir();
                             } else
                                 new AlertDialog.Builder(this)
                                         .setTitle("Tamanho da imagem")
@@ -877,18 +873,7 @@ public class Exibir extends Activity implements Player.Listener {
                     && k != KeyEvent.KEYCODE_DPAD_RIGHT) return super.dispatchKeyEvent(e);
             return true;
         }
-        if (contando) {
-            if (k == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
-            if (um
-                    && (k == KeyEvent.KEYCODE_DPAD_CENTER
-                            || k == KeyEvent.KEYCODE_ENTER
-                            || k == KeyEvent.KEYCODE_MEDIA_NEXT)) {
-                segurou = true;
-                Titulo.Episodio n = proximo();
-                if (n != null) avancar(n);
-            }
-            return true;
-        }
+        if (seguinte.tecla(e)) return true;
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_MEDIA_REWIND:
@@ -923,15 +908,6 @@ public class Exibir extends Activity implements Player.Listener {
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 if (um && p != null && p.getPlayWhenReady()) pausar();
                 return true;
-            case KeyEvent.KEYCODE_MEDIA_NEXT:
-                if (um) {
-                    Titulo.Episodio n = proximo();
-                    if (n != null) {
-                        guardar();
-                        avancar(n);
-                    }
-                }
-                return true;
             case KeyEvent.KEYCODE_MEDIA_STOP:
                 if (um) finish();
                 return true;
@@ -959,7 +935,7 @@ public class Exibir extends Activity implements Player.Listener {
     @Override
     protected void onPause() {
         super.onPause();
-        if (!contando) guardar();
+        if (seguinte != null && !seguinte.contando) guardar();
         parou();
     } // antes de a tela anterior voltar
 
@@ -972,7 +948,7 @@ public class Exibir extends Activity implements Player.Listener {
             p.release();
             p = null;
         }
-        if (contando) finish();
+        if (seguinte != null && seguinte.contando) finish();
     }
 
     @Override

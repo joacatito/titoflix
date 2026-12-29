@@ -324,6 +324,98 @@ public class TelaTeste extends Cenario {
         assertEquals(1, s.quantos("GET", "/series/joao/s%26nha/521.mp4"));
     }
 
+    /** Episodio de 60 s: o contador aparece aos 45 s. */
+    Exibir episodio(long pos) throws Exception {
+        entrar();
+        Exibir e =
+                abrir(Exibir.class, "tipo", 2, "item", 50L, "ep", 511L, "t", 1, "n", 1, "pos", pos);
+        ver("tocar", () -> e.p != null && e.p.isPlaying() && e.proximo() != null);
+        return e;
+    }
+
+    static boolean visivel(android.view.View v) {
+        return v.getVisibility() == android.view.View.VISIBLE;
+    }
+
+    @Test
+    public void contadorPulaOFinal() throws Exception {
+        Exibir e = episodio(40000L);
+        assertFalse(
+                "cedo demais",
+                na(() -> visivel(e.seguinte.solto)) && na(() -> e.p.getCurrentPosition()) < 44000);
+        ver(
+                "aparecer o contador",
+                () ->
+                        visivel(e.seguinte.solto)
+                                || visivel(e.seguinte.naBarra) && e.seguinte.naHora());
+        assertTrue(na(() -> e.p.getCurrentPosition()) >= 44000);
+        tecla(KEYCODE_DPAD_CENTER);
+        ver("ir ao proximo sem pausar", () -> e.r.episodio == 512 && e.p.isPlaying());
+        assertFalse(na(() -> e.seguinte.naHora()));
+        ate("o anterior conta como visto", () -> b.vistos(2, 50).containsKey(511L));
+        assertEquals("a serie segue do novo", 512, b.retomada(2, 50).episodio);
+    }
+
+    @Test
+    public void contadorDispensadoDeixaVerOFinal() throws Exception {
+        Exibir e = episodio(46000L);
+        ver("contador", () -> e.seguinte.naHora());
+        tecla(KEYCODE_BACK);
+        assertFalse(
+                "Voltar so tira o contador",
+                na(() -> e.isFinishing() || visivel(e.seguinte.solto)));
+        assertEquals(511, e.r.episodio);
+        ver("terminar e esperar", () -> e.seguinte.contando);
+        ver("seguir sozinho", () -> e.r.episodio == 512 && e.p.isPlaying());
+    }
+
+    @Test
+    public void botaoFixoDaBarra() throws Exception {
+        Exibir e = episodio(5000L);
+        tecla(KEYCODE_DPAD_CENTER);
+        ver(
+                "pausar com o botao na barra",
+                () -> !e.p.getPlayWhenReady() && visivel(e.seguinte.naBarra));
+        assertFalse(e.seguinte.escolhido);
+        tecla(KEYCODE_DPAD_UP);
+        assertTrue("subir da o foco", e.seguinte.escolhido);
+        tecla(KEYCODE_BACK);
+        assertFalse(e.seguinte.escolhido || na(e::isFinishing));
+        tecla(KEYCODE_DPAD_UP, KEYCODE_DPAD_CENTER);
+        ver("tocar o proximo", () -> e.r.episodio == 512 && e.p.isPlaying());
+        assertFalse(
+                "largou no comeco: nao conta como visto",
+                b.vistos(2, 50).getOrDefault(511L, new long[] {0, 60000})[0] > 50000);
+    }
+
+    @Test
+    public void ultimoEpisodioEFilmeNaoTemBotao() throws Exception {
+        entrar();
+        Exibir f = abrir(Exibir.class, "tipo", 1, "item", 1L, "ep", 1L, "pos", 50000L);
+        ver("tocar o filme", () -> f.p != null && f.p.isPlaying());
+        tecla(KEYCODE_DPAD_UP);
+        assertFalse(na(() -> visivel(f.seguinte.naBarra) || visivel(f.seguinte.solto)));
+        fecharTelas();
+        Exibir e =
+                abrir(
+                        Exibir.class,
+                        "tipo",
+                        2,
+                        "item",
+                        50L,
+                        "ep",
+                        521L,
+                        "t",
+                        2,
+                        "n",
+                        1,
+                        "pos",
+                        50000L);
+        ver("tocar o ultimo", () -> e.p != null && e.p.isPlaying() && !e.eps.isEmpty());
+        tecla(KEYCODE_DPAD_UP);
+        assertFalse(na(() -> visivel(e.seguinte.naBarra) || visivel(e.seguinte.solto)));
+    }
+
     @Test
     public void legendaGuardadaVoltaComOAjuste() throws Exception {
         entrar();

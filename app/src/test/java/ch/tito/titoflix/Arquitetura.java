@@ -144,7 +144,7 @@ public class Arquitetura {
                 Map.of(
                         "tela/Principal.java", 1400,
                         "dados/Banco.java", 1150,
-                        "tela/Exibir.java", 1000);
+                        "tela/Exibir.java", 970);
         List<String> erros = new ArrayList<>();
         for (String f : fontes().keySet()) {
             int n = Files.readAllLines(RAIZ.resolve(f)).size(), max = divida.getOrDefault(f, 700);

@@ -14,6 +14,19 @@ public class TituloTeste {
     }
 
     @Test
+    public void horaDeOferecerOProximo() {
+        long ep = 45 * 60000;
+        assertEquals(0, Titulo.paraOProximo(0, ep));
+        assertEquals(0, Titulo.paraOProximo(ep - 40001, ep));
+        assertEquals(40, Titulo.paraOProximo(ep - 40000, ep));
+        assertEquals(1, Titulo.paraOProximo(ep - 1, ep));
+        assertEquals("acabou", 0, Titulo.paraOProximo(ep, ep));
+        assertEquals("video de 1 min: so os 15 s finais", 0, Titulo.paraOProximo(44000, 60000));
+        assertEquals(15, Titulo.paraOProximo(45000, 60000));
+        assertEquals("duracao desconhecida", 0, Titulo.paraOProximo(10, Long.MIN_VALUE + 1));
+    }
+
+    @Test
     public void tipos() {
         assertFalse(Titulo.ehSerie(Titulo.FILME));
         assertTrue(Titulo.ehSerie(Titulo.SERIE));

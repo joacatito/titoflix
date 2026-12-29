@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'ch.tito.titoflix'
   compileSdk 36
-  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 12; versionName "0.12"; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
+  defaultConfig { applicationId 'ch.tito.titoflix'; minSdk 30; targetSdk 34; versionCode 13; versionName "0.13"; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
   // chave.jks e chave.properties ficam fora do git. Sem eles, o APK sai sem assinatura.
   def assinatura = new Properties(); def arq = rootProject.file('chave.properties'); if (arq.exists()) arq.withInputStream { assinatura.load(it) }
   signingConfigs { if (arq.exists()) tito { storeFile rootProject.file(assinatura.arquivo); storePassword assinatura.senhaArquivo; keyAlias assinatura.apelido; keyPassword assinatura.senhaChave } }

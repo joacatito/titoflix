@@ -42,6 +42,17 @@ public final class Titulo {
         public Titulo titulo;
     }
 
+    /**
+     * Segundos que faltam, se ja e hora de oferecer o proximo episodio; senao, 0. Sao os ultimos 40
+     * s, ou o quarto final dos videos muito curtos.
+     */
+    public static int paraOProximo(long pos, long dur) {
+        long resta = dur - pos;
+        return dur <= 0 || resta <= 0 || resta > Math.min(40000, dur / 4)
+                ? 0
+                : (int) ((resta + 999) / 1000);
+    }
+
     public static String tempo(long ms) {
         long s = Math.max(0, ms) / 1000;
         return s >= 3600

@@ -15,7 +15,7 @@ O app não traz canais nem conteúdo. Você entra com a conta do seu provedor.
 ## O que faz
 
 - **TV ao vivo:** login Xtream ou lista M3U, favoritos em ordem livre, busca, guia de programação com correção de horário e troca por número.
-- **Filmes e séries:** catálogo, busca, favoritos, "Continue assistindo" e próximo episódio.
+- **Filmes e séries:** catálogo, busca, favoritos, "Continue assistindo" e botão "Próximo episódio". Nos 40 segundos finais aparece um contador: OK pula o final, Voltar dispensa.
 - **TitoFlix Local:** filmes e séries do seu Jellyfin (12 ou mais novo), com login por Quick Connect. O andamento fica igual ao dos outros aparelhos.
 - **Legendas:** as do vídeo e as do OpenSubtitles.com, com aparência e sincronia ajustáveis. O ajuste de um episódio vale para o resto da série.
 - **Guia extra:** programação do projeto BrazilTVEPG para canais que o provedor deixa sem guia.
@@ -27,7 +27,7 @@ O app não traz canais nem conteúdo. Você entra com a conta do seu provedor.
 |---|---|---|
 | OK | toca; de novo, tela cheia; em tela cheia, mostra o programa | pausa e continua |
 | Segurar OK | opções: no canal, favoritar, mover e ajustar o guia; na categoria, bloquear com PIN | opções |
-| ▲ ▼ ou CH +/− | troca de canal em tela cheia | ▲ mostra a barra, ▼ abre as opções |
+| ▲ ▼ ou CH +/− | troca de canal em tela cheia | ▲ mostra a barra; ▲ de novo vai ao botão "Próximo episódio"; ▼ abre as opções |
 | ◀ ▶ | muda de coluna | volta e avança |
 | Números | vão direto ao canal, em tela cheia | |
 | Verde | favorita ou desfavorita | |
